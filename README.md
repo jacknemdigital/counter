@@ -1,10 +1,10 @@
-# Longtail — peer-to-peer long/short markets for long-tail Solana tokens
+# Counter — peer-to-peer long/short markets for long-tail Solana tokens
 
 > Hackathon MVP for the CoinGecko × Superteam **Long Tail** hackathon. **Devnet only. Experimental. Not audited. Collateral is devnet test-USDC.**
 
-Traders can't short most small-cap Solana tokens because no perp exchange will provide liquidity for them. Longtail doesn't provide liquidity either: **every long is matched by a real short** and both escrow equal collateral in an isolated on-chain market. The protocol facilitates matching, escrow and settlement, and contributes zero capital.
+Traders can't short most small-cap Solana tokens because no perp exchange will provide liquidity for them. Counter doesn't provide liquidity either: **every long is matched by a real short** and both escrow equal collateral in an isolated on-chain market. The protocol facilitates matching, escrow and settlement, and contributes zero capital.
 
-- **CoinGecko-powered market creation.** Paste a mint. Longtail pulls pools, liquidity, volume, market cap and hourly OHLCV from the CoinGecko on-chain API, then decides whether the token is eligible and sets conservative leverage, size and open-interest limits plus a circuit breaker.
+- **CoinGecko-powered market creation.** Paste a mint. Counter pulls pools, liquidity, volume, market cap and hourly OHLCV from the CoinGecko on-chain API, then decides whether the token is eligible and sets conservative leverage, size and open-interest limits plus a circuit breaker.
 - **Peer-to-peer, fully collateralized.** Payout `long = C ± min(C, C·L·ΔP/P0)`, `short = 2C − long`. Payouts can never exceed escrow, so price gaps can't create bad debt.
 - **Developers can't short their own token.** Identified dev wallets (mint/freeze authority, metadata update authority, creation-tx deployer, disclosed team wallets) are stored per market. The **program** rejects any order or fill that would make them short. They can still go long and close longs.
 
@@ -39,8 +39,22 @@ npm run demo -- full-demo markets/STONK.json   # full lifecycle with 3 test wall
 ```
 Optional: `COINGECKO_PRO_API_KEY` or `COINGECKO_DEMO_API_KEY`. Without a key, the public GeckoTerminal endpoint is used.
 
-## Devnet
-See [docs/STATUS.md](docs/STATUS.md) for the program ID, market addresses and transaction signatures (`deployments/devnet.json`).
+## Devnet deployment (live)
+| Item | Address / tx |
+|---|---|
+| Program | [`39u7rnDLLzYiB18zLGWYC5vrSq1My6aDNDwZEecyriEf`](https://explorer.solana.com/address/39u7rnDLLzYiB18zLGWYC5vrSq1My6aDNDwZEecyriEf?cluster=devnet) ([deploy tx](https://explorer.solana.com/tx/2FT2ECodd8VVo2rwJsWDWBS5YXqeANbwm2wo9QekXcXAn4cahJ443B2xHNDoQbT3KnU8xKztnA64i2wdSrDGnees?cluster=devnet)) |
+| test-USDC mint (NOT real USDC) | [`GTarvd4g27QzYhnJjvagGTvrFHQuY5zQrkyUAKZxyPiv`](https://explorer.solana.com/address/GTarvd4g27QzYhnJjvagGTvrFHQuY5zQrkyUAKZxyPiv?cluster=devnet) |
+| STONK market | [`GUwYvMTpYE9C2fzXobNGXTz4j5qwUNGUTYT98RQdcjdn`](https://explorer.solana.com/address/GUwYvMTpYE9C2fzXobNGXTz4j5qwUNGUTYT98RQdcjdn?cluster=devnet) |
+| CLAUDIA market | [`2NHYdDSK2hkSE85ik9PKUMu55mar4zVtLCNpYDvFyGLd`](https://explorer.solana.com/address/2NHYdDSK2hkSE85ik9PKUMu55mar4zVtLCNpYDvFyGLd?cluster=devnet) |
+| A long ⇄ B short matched | [fill tx](https://explorer.solana.com/tx/41qxyYT8nFjARzQXrBQ4Cism5ABmiERLwCi2ZHdJ2YFVm7AvcqpssddUVqU6sAUyRuNp39EdRGXjf7nm6GbbmkoE?cluster=devnet) |
+| Developer long allowed | [tx](https://explorer.solana.com/tx/63cVcw7t1TWdrUHfoThuRfYHfCbutqYPXkeb42eN534dkyztb7C8hd7M8NEARQPmAu4oK3t4XCtMheAfjTdGQ4Tx?cluster=devnet) |
+| Developer short order **rejected on-chain** | [failed tx](https://explorer.solana.com/tx/2yR7R2ps94tJ4iHYztTL8ZkrDG8b9W1Vh5uWDyr37svUtdfdAwreJAuwWDvMXTdbjXpyL3phgtSkPVFuvMFzvCVL?cluster=devnet) |
+| Developer taking short side **rejected on-chain** | [failed tx](https://explorer.solana.com/tx/5H7kxnRDJnX1FYmdfW6Zp2seb7PHErwV2ZpGYMCgrRxwhWjQBEJuqYQuUU7t29ZcC5kaT1B8tLZxKECHd1c8VUt2?cluster=devnet) |
+| SIMULATED −60% price | [tx](https://explorer.solana.com/tx/2neiQRR6icHLAtP97DoWyo15yHdCLgMrpTpctZZktk9k8ftVdco9evEEQTpfsoQXASwejbdacNoq5Kpeja85N7mK?cluster=devnet) |
+| Settlement (A 40 / B 160) | [tx](https://explorer.solana.com/tx/3rqX9ev3BPWT3vjNUVQueh11BJfbhQrhqjv5z8PA3715HxPebssBXpKkxRnK7NQ47FXhv3LfKfFpDuCPX3YYWGt3?cluster=devnet) |
+| Developer closes long | [tx](https://explorer.solana.com/tx/bDHTKPTkmd5cFvigugUyKQ8PsrbSCm6pqRDtZiFMw1j7Q4Fi43eEtFrasJiXtf6TZyYHh7ABTHZvGJqJfwCY3eS?cluster=devnet) |
+
+Every signature from the run is in [`deployments/devnet.json`](deployments/devnet.json). Final state: vault 600 test-USDC = sum of user balances (A 140, B 290, DEV 170); the protocol contributed 0. The "developer" in the devnet demo is a test wallet added to the restricted list, because real developer wallets can't sign on devnet. STONK's restricted list also includes its real identified metadata update authority.
 
 ## Trust assumptions & limitations
 - **Prices come from a trusted, disclosed updater** that relays CoinGecko data. It checks divergence and has a circuit breaker, but it is not manipulation-proof or trustless.

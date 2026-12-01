@@ -5,6 +5,8 @@
 //   push-price <markets/X.json> [--simulate <usd>]   keeper: push live CoinGecko price (or a LABELED simulated price)
 //   full-demo <markets/X.json>              scripted end-to-end lifecycle with 3 test wallets
 //   show <markets/X.json>                   print market + user state
+//   dev-reject-evidence <markets/X.json>    land the developer-short rejections on-chain (failed txs with signatures)
+//   unpause <markets/X.json>                authority clears a circuit-breaker pause after review
 import * as anchor from "@anchor-lang/core";
 import { Connection, Keypair, PublicKey, SystemProgram, Transaction, LAMPORTS_PER_SOL, sendAndConfirmTransaction } from "@solana/web3.js";
 import { createMint, getOrCreateAssociatedTokenAccount, mintTo, getAccount } from "@solana/spl-token";
@@ -41,7 +43,7 @@ function loadKey(name: string): Keypair {
 function log(event: string, data: any) {
   fs.mkdirSync(path.dirname(DEPLOY_LOG), { recursive: true });
   const cur = fs.existsSync(DEPLOY_LOG) ? JSON.parse(fs.readFileSync(DEPLOY_LOG, "utf8")) : { programId: program.programId.toBase58(), events: [] };
-  cur.events.push({ at: new Date().toISOString(), event, ...data });
+  cur.events.push({ at: new Date().toISOString(), event, ...data, ...(data.sig && CLUSTER === "devnet" ? { explorer: explorer(data.sig) } : {}) });
   fs.writeFileSync(DEPLOY_LOG, JSON.stringify(cur, null, 2));
   console.log(`  ✓ ${event}${data.sig ? "  " + explorer(data.sig) : ""}`);
 }
@@ -193,6 +195,38 @@ async function fullDemo(file: string) {
   log("demo complete: collateral conserved, protocol contributed 0", { balances: out, vault: Number(vault) / USDC });
 }
 
+
+/** Submit with preflight disabled so a rejected tx lands on-chain and has a verifiable signature. */
+async function landRejected(label: string, builder: any, signer: Keypair) {
+  const tx = await builder.transaction();
+  tx.feePayer = signer.publicKey;
+  tx.recentBlockhash = (await conn.getLatestBlockhash()).blockhash;
+  tx.sign(signer);
+  const sig = await conn.sendRawTransaction(tx.serialize(), { skipPreflight: true });
+  await conn.confirmTransaction(sig, "confirmed");
+  const res = await conn.getTransaction(sig, { commitment: "confirmed", maxSupportedTransactionVersion: 0 });
+  const errLog = (res?.meta?.logMessages ?? []).find((l) => l.includes("Error Code")) ?? JSON.stringify(res?.meta?.err);
+  if (!res?.meta?.err) throw new Error(`UNEXPECTED: ${label} succeeded`);
+  log(`${label} (failed on-chain as expected)`, { sig, error: errLog });
+}
+
+async function devRejectEvidence(file: string) {
+  const { market } = await marketOf(file);
+  const [A, DEV] = ["trader-a", "demo-developer"].map(loadKey);
+  const user = (k: Keypair) => P.user(market, k.publicKey);
+  const n = Date.now();
+  await landRejected("DEVELOPER SHORT order", program.methods.placeOrder(new BN(n), { short: {} }, new BN(10 * USDC), new BN(0))
+    .accountsPartial({ owner: DEV.publicKey, market, user: user(DEV), order: P.order(market, DEV.publicKey, n) }), DEV);
+  const orderA = P.order(market, A.publicKey, n + 1);
+  const sig = await program.methods.placeOrder(new BN(n + 1), { long: {} }, new BN(10 * USDC), new BN(0)).accountsPartial({ owner: A.publicKey, market, user: user(A), order: orderA }).signers([A]).rpc();
+  log("A places LONG order (10)", { sig });
+  const m = await program.account.market.fetch(market);
+  await landRejected("DEVELOPER fills A's long (would be SHORT)", program.methods.fillOrder(new BN(10 * USDC))
+    .accountsPartial({ taker: DEV.publicKey, market, order: orderA, makerUser: user(A), takerUser: user(DEV), position: P.position(market, m.positionCount) }), DEV);
+  const c = await program.methods.cancelOrder().accountsPartial({ owner: A.publicKey, market, user: user(A), order: orderA }).signers([A]).rpc();
+  log("A cancels order", { sig: c });
+}
+
 async function show(file: string) {
   const { market } = await marketOf(file);
   const m = await program.account.market.fetch(market);
@@ -205,5 +239,7 @@ async function show(file: string) {
   else if (cmd === "push-price") await pushPrice(file, rest[0] === "--simulate" ? Number(rest[1]) : undefined);
   else if (cmd === "full-demo") await fullDemo(file);
   else if (cmd === "show") await show(file);
+  else if (cmd === "dev-reject-evidence") await devRejectEvidence(file);
+  else if (cmd === "unpause") { const { market } = await marketOf(file); log("authority unpaused market after review", { sig: await program.methods.setPaused(false).accountsPartial({ authority: admin.publicKey, market }).rpc() }); }
   else console.log("commands: create-market | push-price [--simulate usd] | full-demo | show  <markets/X.json>");
 })().catch((e) => { console.error(e); process.exit(1); });

@@ -1,6 +1,6 @@
-# Longtail app (devnet, test-USDC)
+# Counter app (devnet, test-USDC)
 
-Minimal Next.js UI for the Longtail program: experimental, fully collateralized peer-to-peer long/short markets on long-tail Solana tokens. Devnet only; collateral is test-USDC (no real value).
+Minimal Next.js UI for the Counter program: experimental, fully collateralized peer-to-peer long/short markets on long-tail Solana tokens. Devnet only; collateral is test-USDC (no real value).
 
 ## Run
     cp .env.example .env.local   # fill in values

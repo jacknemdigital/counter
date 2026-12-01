@@ -136,7 +136,7 @@ export default function App() {
   const m = assessment?.assessment?.metrics;
   return (
     <main>
-      <h1>Longtail</h1>
+      <h1>Counter</h1>
       <div className="warn">Experimental, devnet only. Collateral is <b>test-USDC</b> (no real value). Fully collateralized peer-to-peer markets: you trade against other users, no protocol liquidity. Identified developer wallets cannot short (enforced on-chain).</div>
       {!USDC_MINT_STR && <div className="err">NEXT_PUBLIC_USDC_MINT is not set; on-chain features disabled.</div>}
       <section>

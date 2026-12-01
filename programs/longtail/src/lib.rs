@@ -1,4 +1,4 @@
-//! Longtail: an experimental, fully collateralized peer-to-peer derivative with
+//! Counter (crate name `longtail`): an experimental, fully collateralized peer-to-peer derivative with
 //! perpetual-style (non-expiring) long/short exposure on long-tail tokens.
 //!
 //! Design summary (see docs/ARCHITECTURE.md):

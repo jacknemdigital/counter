@@ -1,0 +1,234 @@
+{
+  "project": "Counter",
+  "cluster": "devnet",
+  "programId": "39u7rnDLLzYiB18zLGWYC5vrSq1My6aDNDwZEecyriEf",
+  "programExplorer": "https://explorer.solana.com/address/39u7rnDLLzYiB18zLGWYC5vrSq1My6aDNDwZEecyriEf?cluster=devnet",
+  "programData": "6DYBgehDAbVnLCbU8VDpnzpj1GLQPkQnU3zaAgkgNmFN",
+  "upgradeAuthority": "HYo4TrAv19Qtdp8Vq8iCHGbm9YZPfiwjxUnH1N5UTUeA",
+  "events": [
+    {
+      "at": "2026-12-01T20:45:10.117Z",
+      "event": "program deployed",
+      "sig": "2FT2ECodd8VVo2rwJsWDWBS5YXqeANbwm2wo9QekXcXAn4cahJ443B2xHNDoQbT3KnU8xKztnA64i2wdSrDGnees",
+      "explorer": "https://explorer.solana.com/tx/2FT2ECodd8VVo2rwJsWDWBS5YXqeANbwm2wo9QekXcXAn4cahJ443B2xHNDoQbT3KnU8xKztnA64i2wdSrDGnees?cluster=devnet"
+    },
+    {
+      "at": "2026-12-01T20:45:12.774Z",
+      "event": "test-USDC mint created",
+      "mint": "GTarvd4g27QzYhnJjvagGTvrFHQuY5zQrkyUAKZxyPiv"
+    },
+    {
+      "at": "2026-12-01T20:45:26.357Z",
+      "event": "market created",
+      "symbol": "STONK",
+      "tokenMint": "6GmAFSYs4gk3FDao5FzzySQpPZaWsa4rUJHacpMpUNgx",
+      "market": "GUwYvMTpYE9C2fzXobNGXTz4j5qwUNGUTYT98RQdcjdn",
+      "sig": "5MboPgnqhM16KYCqEfnjxQ8y4T9koPAMSzrC6jL2oxzPuTZGhnFBVYdh3MCq9TUrJwj1e2QNJYt3fvgqBzVZWaPW",
+      "explorer": "https://explorer.solana.com/tx/5MboPgnqhM16KYCqEfnjxQ8y4T9koPAMSzrC6jL2oxzPuTZGhnFBVYdh3MCq9TUrJwj1e2QNJYt3fvgqBzVZWaPW?cluster=devnet"
+    },
+    {
+      "at": "2026-12-01T20:45:27.330Z",
+      "event": "developer restrictions set",
+      "market": "GUwYvMTpYE9C2fzXobNGXTz4j5qwUNGUTYT98RQdcjdn",
+      "restricted": [
+        "7MYgNbgaNTwUjb86EEwnDmi3Z7uuiwDkCX974vXbJ38X",
+        "5CEbueQnq1Ym2uSSx2xXds3jQAqT1BDnkA59RZobSPAG"
+      ],
+      "sig": "2uYKetxw9Rsu1nhBXuz7vxbaBHoAMD9oG3kUS8CWCLxLw9H37rRJaNPufNnU3iqY43qEXWxjErcDsKCMPNf8tGeW",
+      "explorer": "https://explorer.solana.com/tx/2uYKetxw9Rsu1nhBXuz7vxbaBHoAMD9oG3kUS8CWCLxLw9H37rRJaNPufNnU3iqY43qEXWxjErcDsKCMPNf8tGeW?cluster=devnet"
+    },
+    {
+      "at": "2026-12-01T20:45:30.191Z",
+      "event": "price update (LIVE geckoterminal-public)",
+      "symbol": "STONK",
+      "usd": 0.04344028274,
+      "sig": "2SNwE58oMYazfwnnK15rmz4duqFYZVZSivaxeXoHN6ZvUFUeYJD7bc1WFXrottZjAXsYt8uNVuj9pVaED8oedQ6y",
+      "explorer": "https://explorer.solana.com/tx/2SNwE58oMYazfwnnK15rmz4duqFYZVZSivaxeXoHN6ZvUFUeYJD7bc1WFXrottZjAXsYt8uNVuj9pVaED8oedQ6y?cluster=devnet"
+    },
+    {
+      "at": "2026-12-01T20:45:31.203Z",
+      "event": "deposit 200 test-USDC",
+      "wallet": "EeUSPqep6bg9cEZPVVGHSKjTQs7vWQSZWwdd6Becwjti",
+      "sig": "66MCceEhwQaVLtktoL2FhcruUcSvXYETuKLhdBbEr8cpfKdpibKuLHHyroBiJkbqGaDwuhTAPiKNJD628sbWPjjR",
+      "explorer": "https://explorer.solana.com/tx/66MCceEhwQaVLtktoL2FhcruUcSvXYETuKLhdBbEr8cpfKdpibKuLHHyroBiJkbqGaDwuhTAPiKNJD628sbWPjjR?cluster=devnet"
+    },
+    {
+      "at": "2026-12-01T20:45:32.132Z",
+      "event": "deposit 200 test-USDC",
+      "wallet": "3UiZv5WU55YFCKrr14wxM7Vd9hNpYzZXcAwTNJ58XbcT",
+      "sig": "4a36dyDsnfRycHPpgXuFPJpcwJgoqFyhpnqJM1qqa1EmJYMs5CzdUFvHzy6FXk7c89LCXexsTbJ5kmecLxzjqJWH",
+      "explorer": "https://explorer.solana.com/tx/4a36dyDsnfRycHPpgXuFPJpcwJgoqFyhpnqJM1qqa1EmJYMs5CzdUFvHzy6FXk7c89LCXexsTbJ5kmecLxzjqJWH?cluster=devnet"
+    },
+    {
+      "at": "2026-12-01T20:45:33.120Z",
+      "event": "deposit 200 test-USDC",
+      "wallet": "7MYgNbgaNTwUjb86EEwnDmi3Z7uuiwDkCX974vXbJ38X",
+      "sig": "GvSRPejDWBp1AqbkQgmjv9qwnYuxe3yog4QkYijHmxsAejrQvAvbYu4hvNZXgDNDUxEgtqNtGgYdHQorsYkSS7t",
+      "explorer": "https://explorer.solana.com/tx/GvSRPejDWBp1AqbkQgmjv9qwnYuxe3yog4QkYijHmxsAejrQvAvbYu4hvNZXgDNDUxEgtqNtGgYdHQorsYkSS7t?cluster=devnet"
+    },
+    {
+      "at": "2026-12-01T20:45:34.131Z",
+      "event": "A places LONG order (100)",
+      "wallet": "EeUSPqep6bg9cEZPVVGHSKjTQs7vWQSZWwdd6Becwjti",
+      "sig": "5ChYR92qPsVg4fkKoqYsPwU4x1HR24jfrT927e3KL63zteSB9gckaffbhEXXpTgz6UfMXreRrsThmH5RxaNre7sV",
+      "explorer": "https://explorer.solana.com/tx/5ChYR92qPsVg4fkKoqYsPwU4x1HR24jfrT927e3KL63zteSB9gckaffbhEXXpTgz6UfMXreRrsThmH5RxaNre7sV?cluster=devnet"
+    },
+    {
+      "at": "2026-12-01T20:45:35.054Z",
+      "event": "B fills as SHORT (100) -> matched position",
+      "wallet": "3UiZv5WU55YFCKrr14wxM7Vd9hNpYzZXcAwTNJ58XbcT",
+      "sig": "41qxyYT8nFjARzQXrBQ4Cism5ABmiERLwCi2ZHdJ2YFVm7AvcqpssddUVqU6sAUyRuNp39EdRGXjf7nm6GbbmkoE",
+      "explorer": "https://explorer.solana.com/tx/41qxyYT8nFjARzQXrBQ4Cism5ABmiERLwCi2ZHdJ2YFVm7AvcqpssddUVqU6sAUyRuNp39EdRGXjf7nm6GbbmkoE?cluster=devnet"
+    },
+    {
+      "at": "2026-12-01T20:45:36.087Z",
+      "event": "DEVELOPER places LONG order (50) - allowed",
+      "wallet": "7MYgNbgaNTwUjb86EEwnDmi3Z7uuiwDkCX974vXbJ38X",
+      "sig": "63cVcw7t1TWdrUHfoThuRfYHfCbutqYPXkeb42eN534dkyztb7C8hd7M8NEARQPmAu4oK3t4XCtMheAfjTdGQ4Tx",
+      "explorer": "https://explorer.solana.com/tx/63cVcw7t1TWdrUHfoThuRfYHfCbutqYPXkeb42eN534dkyztb7C8hd7M8NEARQPmAu4oK3t4XCtMheAfjTdGQ4Tx?cluster=devnet"
+    },
+    {
+      "at": "2026-12-01T20:45:36.202Z",
+      "event": "DEVELOPER SHORT order rejected on-chain",
+      "error": "DeveloperShortForbidden"
+    },
+    {
+      "at": "2026-12-01T20:45:37.066Z",
+      "event": "A places LONG order (10)",
+      "wallet": "EeUSPqep6bg9cEZPVVGHSKjTQs7vWQSZWwdd6Becwjti",
+      "sig": "3WV5b1uQ14yD16PpkVZH1nLLtx2j4n5KkDHVtqfQ6zaZsZiVKaV6SmkDfupd43Wiq1jRX3ZXvLBnvMumXcDWRRNW",
+      "explorer": "https://explorer.solana.com/tx/3WV5b1uQ14yD16PpkVZH1nLLtx2j4n5KkDHVtqfQ6zaZsZiVKaV6SmkDfupd43Wiq1jRX3ZXvLBnvMumXcDWRRNW?cluster=devnet"
+    },
+    {
+      "at": "2026-12-01T20:45:37.262Z",
+      "event": "DEVELOPER taking SHORT side of a fill rejected on-chain",
+      "error": "DeveloperShortForbidden"
+    },
+    {
+      "at": "2026-12-01T20:45:38.038Z",
+      "event": "A cancels unmatched order",
+      "wallet": "EeUSPqep6bg9cEZPVVGHSKjTQs7vWQSZWwdd6Becwjti",
+      "sig": "4bPCGmd9sxm1y5gJXkaiGTQyazY32eUi2iyurGEqyCSSrWSMFBo56Rgz3jY2vXpx2ApHkWMo2xTw4D2a4cUMMQFV",
+      "explorer": "https://explorer.solana.com/tx/4bPCGmd9sxm1y5gJXkaiGTQyazY32eUi2iyurGEqyCSSrWSMFBo56Rgz3jY2vXpx2ApHkWMo2xTw4D2a4cUMMQFV?cluster=devnet"
+    },
+    {
+      "at": "2026-12-01T20:45:39.074Z",
+      "event": "B fills DEV's long as SHORT (50)",
+      "wallet": "3UiZv5WU55YFCKrr14wxM7Vd9hNpYzZXcAwTNJ58XbcT",
+      "sig": "5Kzc3MzyKpo55eGa5rwyTSc3mg3hzSBSJ4KoUQvE5NbSFA5kKEqGLCtuxBmB3PeeqCJSutvKRpFNPSM7VJjJZHdC",
+      "explorer": "https://explorer.solana.com/tx/5Kzc3MzyKpo55eGa5rwyTSc3mg3hzSBSJ4KoUQvE5NbSFA5kKEqGLCtuxBmB3PeeqCJSutvKRpFNPSM7VJjJZHdC?cluster=devnet"
+    },
+    {
+      "at": "2026-12-01T20:45:39.982Z",
+      "event": "price update (SIMULATED)",
+      "symbol": "STONK",
+      "usd": 0.017376113096,
+      "sig": "2neiQRR6icHLAtP97DoWyo15yHdCLgMrpTpctZZktk9k8ftVdco9evEEQTpfsoQXASwejbdacNoq5Kpeja85N7mK",
+      "explorer": "https://explorer.solana.com/tx/2neiQRR6icHLAtP97DoWyo15yHdCLgMrpTpctZZktk9k8ftVdco9evEEQTpfsoQXASwejbdacNoq5Kpeja85N7mK?cluster=devnet"
+    },
+    {
+      "at": "2026-12-01T20:45:40.954Z",
+      "event": "authority reviewed simulated move and unpaused",
+      "sig": "2zxQvk1HCuDuky8NeUKbCQQLLvWB8ej3miq6zs81U8nP5rGtuNyGLhejvSBoSjdTLyCFrQYBExfSFb74WYUZWAzv",
+      "explorer": "https://explorer.solana.com/tx/2zxQvk1HCuDuky8NeUKbCQQLLvWB8ej3miq6zs81U8nP5rGtuNyGLhejvSBoSjdTLyCFrQYBExfSFb74WYUZWAzv?cluster=devnet"
+    },
+    {
+      "at": "2026-12-01T20:45:42.539Z",
+      "event": "A settles position #1 at simulated -60%",
+      "wallet": "EeUSPqep6bg9cEZPVVGHSKjTQs7vWQSZWwdd6Becwjti",
+      "sig": "3rqX9ev3BPWT3vjNUVQueh11BJfbhQrhqjv5z8PA3715HxPebssBXpKkxRnK7NQ47FXhv3LfKfFpDuCPX3YYWGt3",
+      "explorer": "https://explorer.solana.com/tx/3rqX9ev3BPWT3vjNUVQueh11BJfbhQrhqjv5z8PA3715HxPebssBXpKkxRnK7NQ47FXhv3LfKfFpDuCPX3YYWGt3?cluster=devnet"
+    },
+    {
+      "at": "2026-12-01T20:45:44.406Z",
+      "event": "DEVELOPER closes long position #2",
+      "wallet": "7MYgNbgaNTwUjb86EEwnDmi3Z7uuiwDkCX974vXbJ38X",
+      "sig": "bDHTKPTkmd5cFvigugUyKQ8PsrbSCm6pqRDtZiFMw1j7Q4Fi43eEtFrasJiXtf6TZyYHh7ABTHZvGJqJfwCY3eS",
+      "explorer": "https://explorer.solana.com/tx/bDHTKPTkmd5cFvigugUyKQ8PsrbSCm6pqRDtZiFMw1j7Q4Fi43eEtFrasJiXtf6TZyYHh7ABTHZvGJqJfwCY3eS?cluster=devnet"
+    },
+    {
+      "at": "2026-12-01T20:45:45.891Z",
+      "event": "demo complete: collateral conserved, protocol contributed 0",
+      "balances": {
+        "A": {
+          "free": 140,
+          "locked": 0
+        },
+        "B": {
+          "free": 290,
+          "locked": 0
+        },
+        "DEV": {
+          "free": 170,
+          "locked": 0
+        }
+      },
+      "vault": 600
+    },
+    {
+      "at": "2026-12-01T20:46:08.593Z",
+      "event": "DEVELOPER SHORT order (failed on-chain as expected)",
+      "sig": "2yR7R2ps94tJ4iHYztTL8ZkrDG8b9W1Vh5uWDyr37svUtdfdAwreJAuwWDvMXTdbjXpyL3phgtSkPVFuvMFzvCVL",
+      "error": "Program log: AnchorError thrown in programs/longtail/src/lib.rs:166. Error Code: DeveloperShortForbidden. Error Number: 6009. Error Message: Identified developer wallets cannot take short exposure on their own token.",
+      "explorer": "https://explorer.solana.com/tx/2yR7R2ps94tJ4iHYztTL8ZkrDG8b9W1Vh5uWDyr37svUtdfdAwreJAuwWDvMXTdbjXpyL3phgtSkPVFuvMFzvCVL?cluster=devnet"
+    },
+    {
+      "at": "2026-12-01T20:46:09.532Z",
+      "event": "A places LONG order (10)",
+      "sig": "4WqpRGcfND5iPA99h5GzfstNPDQxfuLhJfjQ1aXzSCY9MxaX9WEAHEp7mRQZd4ncwsBiKiwEAKU49gzyCqNRKgaT",
+      "explorer": "https://explorer.solana.com/tx/4WqpRGcfND5iPA99h5GzfstNPDQxfuLhJfjQ1aXzSCY9MxaX9WEAHEp7mRQZd4ncwsBiKiwEAKU49gzyCqNRKgaT?cluster=devnet"
+    },
+    {
+      "at": "2026-12-01T20:46:10.523Z",
+      "event": "DEVELOPER fills A's long (would be SHORT) (failed on-chain as expected)",
+      "sig": "5H7kxnRDJnX1FYmdfW6Zp2seb7PHErwV2ZpGYMCgrRxwhWjQBEJuqYQuUU7t29ZcC5kaT1B8tLZxKECHd1c8VUt2",
+      "error": "Program log: AnchorError thrown in programs/longtail/src/lib.rs:219. Error Code: DeveloperShortForbidden. Error Number: 6009. Error Message: Identified developer wallets cannot take short exposure on their own token.",
+      "explorer": "https://explorer.solana.com/tx/5H7kxnRDJnX1FYmdfW6Zp2seb7PHErwV2ZpGYMCgrRxwhWjQBEJuqYQuUU7t29ZcC5kaT1B8tLZxKECHd1c8VUt2?cluster=devnet"
+    },
+    {
+      "at": "2026-12-01T20:46:11.364Z",
+      "event": "A cancels order",
+      "sig": "1Dk4yteGteDWu21Gtv2Vvq2WXMptWTk7Wgtn2FoM1ATv2fmT1r2AnWF9rBqcD5i4JkUa8vqWuWzP9aomVJPU9fR",
+      "explorer": "https://explorer.solana.com/tx/1Dk4yteGteDWu21Gtv2Vvq2WXMptWTk7Wgtn2FoM1ATv2fmT1r2AnWF9rBqcD5i4JkUa8vqWuWzP9aomVJPU9fR?cluster=devnet"
+    },
+    {
+      "at": "2026-12-01T20:46:14.171Z",
+      "event": "market created",
+      "symbol": "CLAUDIA",
+      "tokenMint": "2j5SaS7xy776qCBpyPQbZjyQSAtKiFgrwjfErthnW2ZM",
+      "market": "2NHYdDSK2hkSE85ik9PKUMu55mar4zVtLCNpYDvFyGLd",
+      "sig": "3tgJbyGfVC5DB6qdr85w2LtvEixo5PwRu8zvpbJt4fxKv5TCYg4QhQxYvdFKhr7v3yJkjXniZkCxmf7ACEghTzQZ",
+      "explorer": "https://explorer.solana.com/tx/3tgJbyGfVC5DB6qdr85w2LtvEixo5PwRu8zvpbJt4fxKv5TCYg4QhQxYvdFKhr7v3yJkjXniZkCxmf7ACEghTzQZ?cluster=devnet"
+    },
+    {
+      "at": "2026-12-01T20:46:15.141Z",
+      "event": "developer restrictions set",
+      "market": "2NHYdDSK2hkSE85ik9PKUMu55mar4zVtLCNpYDvFyGLd",
+      "restricted": [],
+      "sig": "3CtgzfHASwnxX2GSipCnVBkN2wC4Un2DeGdEyWDZhuGTQf9c7NQdPuHsfzeAV5woVBGQarzwror1FHFa1RxdNe56",
+      "explorer": "https://explorer.solana.com/tx/3CtgzfHASwnxX2GSipCnVBkN2wC4Un2DeGdEyWDZhuGTQf9c7NQdPuHsfzeAV5woVBGQarzwror1FHFa1RxdNe56?cluster=devnet"
+    },
+    {
+      "at": "2026-12-01T20:46:19.640Z",
+      "event": "price update (LIVE geckoterminal-public)",
+      "symbol": "CLAUDIA",
+      "usd": 0.01459305986,
+      "sig": "3EZVoKKzixmq5bKLZc5jugAg91DM6cujqxgupdTbvEBaBoqQ7ZBjXZbJysNrcdankZMhZuTwLbySQvLPAYwwkxdJ",
+      "explorer": "https://explorer.solana.com/tx/3EZVoKKzixmq5bKLZc5jugAg91DM6cujqxgupdTbvEBaBoqQ7ZBjXZbJysNrcdankZMhZuTwLbySQvLPAYwwkxdJ?cluster=devnet"
+    },
+    {
+      "at": "2026-12-01T20:46:21.977Z",
+      "event": "price update (LIVE geckoterminal-public)",
+      "symbol": "STONK",
+      "usd": 0.04344028274,
+      "sig": "5BTg43GrgFBnzaCCjR6xkzajDKUgnUcrUQ6QXJ69vTa5D17Q1t2iFsKJ41PckhxjzBf5J2fRFEDDZwrXq86D5BV1",
+      "explorer": "https://explorer.solana.com/tx/5BTg43GrgFBnzaCCjR6xkzajDKUgnUcrUQ6QXJ69vTa5D17Q1t2iFsKJ41PckhxjzBf5J2fRFEDDZwrXq86D5BV1?cluster=devnet"
+    },
+    {
+      "at": "2026-12-01T20:46:33.517Z",
+      "event": "authority unpaused market after review",
+      "sig": "3NEDbirmagQ3ohtVsBp5uRgZKa5rU5BxogPcBqLGvkSua9AH2sdjtckZD2cSwTjVANbqJLBay4GokHFLUBEVkmn8",
+      "explorer": "https://explorer.solana.com/tx/3NEDbirmagQ3ohtVsBp5uRgZKa5rU5BxogPcBqLGvkSua9AH2sdjtckZD2cSwTjVANbqJLBay4GokHFLUBEVkmn8?cluster=devnet"
+    }
+  ]
+}

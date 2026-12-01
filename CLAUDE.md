@@ -1,4 +1,4 @@
-# Longtail — project instructions
+# Counter — project instructions
 
 CoinGecko × Superteam Long Tail hackathon MVP: experimental, fully collateralized **peer-to-peer** long/short markets on long-tail Solana tokens. Devnet only. Never deploy to mainnet or use real funds.
 

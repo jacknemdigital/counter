@@ -15,12 +15,11 @@
 - Untested: invalid signature (enforced by the Solana runtime), behaviour under real devnet congestion.
 
 ## Blockers
-- **Devnet SOL**: the faucet is rate-limited for wallet `HYo4TrAv19Qtdp8Vq8iCHGbm9YZPfiwjxUnH1N5UTUeA`. About 4–5 SOL is needed (program rent about 1.65 SOL, plus the deploy buffer and demo accounts).
 - The hackathon page doesn't show official submission requirements (FAQ answers hidden). Check them after registering.
 
 ## Next
-1. Fund the wallet, then `anchor deploy --provider.cluster devnet`, then `CLUSTER_URL=https://api.devnet.solana.com npm run demo -- full-demo markets/STONK.json` (and CLAUDIA). Record the evidence below.
-2. Point the UI env at devnet and record the demo video.
+1. Record the demo video (UI with `app/.env.local` set to devnet values, or the CLI demo).
+2. Push to a public GitHub repo; submit.
 
 ## Devnet evidence
-_Not yet deployed._ Program ID (keypair in `target/deploy`): `39u7rnDLLzYiB18zLGWYC5vrSq1My6aDNDwZEecyriEf`.
+Deployed on 2026-12-01. The full demo passed on devnet. See the README table and `deployments/devnet.json`. Program `39u7rnDLLzYiB18zLGWYC5vrSq1My6aDNDwZEecyriEf`, test-USDC `GTarvd4g27QzYhnJjvagGTvrFHQuY5zQrkyUAKZxyPiv`, markets STONK `GUwYvMTpYE9C2fzXobNGXTz4j5qwUNGUTYT98RQdcjdn` and CLAUDIA `2NHYdDSK2hkSE85ik9PKUMu55mar4zVtLCNpYDvFyGLd`. Program keypair: `target/deploy/longtail-keypair.json` (gitignored; back it up). Demo wallets: `keys/devnet/` (gitignored).
