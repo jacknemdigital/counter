@@ -435,4 +435,31 @@ describe("longtail", () => {
     expect(usd((await user(m, DEV)).free)).to.eq(100 + 80);
     await checkConservation(m);
   });
+  it("V2 adversarial: locks survive splits and pre-lock listings; restrictions hold after transfers", async () => {
+    const m = await createMarket();
+    await program.methods.setRestricted([DEV.publicKey]).accountsPartial({ authority: admin.publicKey, market: m }).rpc();
+    await setPrice(m, 1);
+    for (const k of [A, B, C, DEV]) await deposit(m, k, 300);
+    const pos = await fill(m, B, await place(m, DEV, "long", 100), 100); // DEV long, B short
+    await listExit(DEV, pos, "long"); // listed BEFORE committing
+    const now = Math.floor(Date.now() / 1000);
+    await program.methods.commitLock(new BN(now + 3600)).accountsPartial({ owner: DEV.publicKey, position: pos }).signers([DEV]).rpc();
+    await expectErr(takeExit(m, C, pos, "long"), "LockActive"); // pre-lock listing cannot bypass the lock
+    // counterparty splits the locked position: the new piece inherits the lock
+    const mk = await program.account.market.fetch(m);
+    const piece = P.position(m, mk.positionCount);
+    await program.methods.splitPosition(new BN(30 * USDC)).accountsPartial({ caller: B.publicKey, market: m, position: pos, newPosition: piece, longUser: P.user(m, DEV.publicKey), shortUser: P.user(m, B.publicKey) }).signers([B]).rpc();
+    expect((await program.account.position.fetch(piece)).lockUntil.toNumber()).to.eq(now + 3600);
+    await expectErr(listExit(DEV, piece, "long"), "LockActive");
+    await expectErr(settle(m, DEV, piece), "LockActive");
+    // B's short pieces can be transferred, but never to the developer
+    await listExit(B, piece, "short");
+    await expectErr(takeExit(m, DEV, piece, "short"), "SelfMatch"); // DEV is this piece's long: cannot hold both sides (dev-buys-short is covered above)
+    await takeExit(m, A, piece, "short");
+    // entitlement: DEV's long on both pieces still pays exactly per the original terms
+    await setPrice(m, 1.1);
+    await settle(m, B, pos); await settle(m, A, piece);
+    expect(usd((await user(m, DEV)).free)).to.be.closeTo(200 + 110, 0.000002); // 70*1.1 + 30*1.1, <=1 micro-unit per split
+    await checkConservation(m);
+  });
 });

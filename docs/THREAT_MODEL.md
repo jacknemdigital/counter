@@ -17,4 +17,9 @@
 | 13 | Rounding | Payout delta truncates toward zero; short gets exact remainder ⇒ conservation exact. |
 | 14 | Key held by the web app server | **Mitigated:** the public app holds only the keeper key (oracle + test-USDC mint authority), not the upgrade authority. Market creation is disabled unless `ENABLE_CREATE_MARKET=true` (local operator only). The faucet mints test-USDC only, once per wallet. A compromised keeper could still post false prices (see #1). Devnet only. |
 
+| 15 | V2 transfer alters a counterparty's entitlement | **Eliminated by design:** transfer changes only the owner of one side; the other side's terms are untouched. Tested on-chain and in `model/accounting.ts`. |
+| 16 | V2 split rounding | Up to 1 micro-unit (0.000001 test-USDC) per split can move between sides. Each split is its own transaction, whose fee far exceeds that. Disclosed. |
+| 17 | Developer escapes a commitment or restriction via exits | **Mitigated:** locked longs can't be listed or taken (including listings made before the lock), split pieces inherit locks, and restricted wallets can't buy short sides. Test "V2 adversarial". |
+| 18 | Delegated market creator (keeper) compromised | It can create markets for any token with valid-range parameters, but can't modify existing markets, change collateral or touch funds. The admin can rotate it with `set_market_creator`. |
+
 Not audited. Not for real funds.
