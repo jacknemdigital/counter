@@ -32,6 +32,6 @@ Tests: 15 integration/adversarial, 3 payout-math/stress (−90%, +100%, +500%), 
 
 ## Links
 - Repo: https://github.com/jacknemdigital/counter (V2 on branch `v2`; V1 on tag `v1.0`)
-- Live app: `<Vercel URL>`
+- Live app: https://counter-swart-five.vercel.app (Solana devnet; Phantom on Devnet; test-USDC has no value)
 - Demo video: `<URL>`
 - Evidence: `deployments/devnet-v2.json`

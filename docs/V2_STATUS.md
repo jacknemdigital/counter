@@ -52,6 +52,6 @@ Not covered in-browser: split, commit lock and multi-order batched take (those i
 See docs/BETA_READINESS.md. Fixes: user-paid faucet (keeper cost 0), price-push throttle (on-chain interval of 120s) plus dedupe, market-creation limits and keeper balance floor, activity route shared compute / tx cache / 15s budget, stale-state error mapping plus refresh-on-failure plus order-book data age warning, `.vercelignore`. Keeper topped up to 0.897 SOL. README and SUBMISSION rewritten for V2.
 
 ## Next
-- `! npx vercel login`, then deploy per docs/DEPLOY_VERCEL.md (set `SOLANA_RPC_URL`).
+- Deployed: https://counter-swart-five.vercel.app (see docs/BETA_READINESS.md, production smoke test).
 - Frontend visual pass once reference designs are provided.
 - Second universe snapshot to populate liquidity changes.

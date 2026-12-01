@@ -19,3 +19,17 @@
 
 ## Not verified
 Real Phantom/Solflare extensions (testing used an injected Wallet Standard wallet through the same adapter path); multi-instance serverless behavior of the in-memory limiters (hard limits are on-chain and chain-checked); load against Vercel itself.
+
+## Production deployment (2026-12-01)
+Live at **https://counter-swart-five.vercel.app** (Vercel project `counter`, production branch `v2`, Root Directory `app`). Server env: `NEXT_PUBLIC_CLUSTER_URL`, `NEXT_PUBLIC_PROGRAM_ID`, `NEXT_PUBLIC_USDC_MINT`, and **Secrets** `KEEPER_KEYPAIR` and `SOLANA_RPC_URL` (Helius devnet). No upgrade-authority key is configured.
+
+Smoke test:
+- Pages `/`, both trade pages and `/portfolio` all return 200 (0.26–0.57s).
+- `/api/chain` 0.2–0.5s. `/api/universe` 1,385 tokens. `/api/oracle` ok.
+- `/api/activity` **0.3s cold** via Helius (tens of seconds on the public RPC).
+- Keeper price push signed from production; a second push within 120s returns 429.
+- 50 concurrent `/api/chain`: 0 errors, p95 1.03s.
+- Browser bundle scan (19 JS files + 3 HTML pages): no Helius URL or api-key, no env var names, no keeper or operator key bytes.
+- Git history: no RPC key.
+
+Build fixes needed for Vercel: `../intel` type resolution (tsconfig `paths` limited to `@solana/web3.js`; a global `*` mapping had bypassed Next's bundled React and broke prerendering).

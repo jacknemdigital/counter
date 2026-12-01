@@ -1,6 +1,6 @@
 # Counter: there's always another side
 
-> Peer-to-peer long/short markets for long-tail Solana tokens. **Public beta on Solana devnet. Experimental, not audited. Collateral is devnet test-USDC with no value.**
+> Peer-to-peer long/short markets for long-tail Solana tokens. **Live beta: https://counter-swart-five.vercel.app** **Public beta on Solana devnet. Experimental, not audited. Collateral is devnet test-USDC with no value.**
 
 Most small-cap Solana tokens can be bought but not shorted, because no perp venue will put up liquidity for them. Counter doesn't either. **Every long is matched by a real short**, both escrow the same collateral in an isolated on-chain market, and the protocol contributes zero capital.
 
