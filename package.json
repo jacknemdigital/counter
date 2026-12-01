@@ -1,0 +1,25 @@
+{
+  "name": "longtail",
+  "private": true,
+  "license": "Apache-2.0",
+  "scripts": {
+    "test": "anchor test --validator legacy",
+    "assess": "ts-node intel/src/cli.ts",
+    "demo": "ts-node scripts/demo.ts"
+  },
+  "dependencies": {
+    "@anchor-lang/core": "1.2.2",
+    "@solana/spl-token": "^0.4.9",
+    "@solana/web3.js": "^1.98.0"
+  },
+  "devDependencies": {
+    "@types/chai": "^4.3.0",
+    "@types/mocha": "^10.0.0",
+    "@types/node": "^22.0.0",
+    "chai": "^4.3.4",
+    "mocha": "^10.0.0",
+    "ts-mocha": "^10.0.0",
+    "ts-node": "^10.9.2",
+    "typescript": "^5.6.0"
+  }
+}
