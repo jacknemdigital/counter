@@ -55,8 +55,12 @@ pub mod longtail {
     /// (an automated, eligibility-checking service). The market is always administered by
     /// the config admin, never by the creator, so a creator key cannot later alter markets.
     /// Collateral mint is fixed by config; PDA seeds make one canonical market per token.
-    pub fn initialize_market(ctx: Context<InitializeMarket>, p: MarketParams) -> Result<()> {
+    /// `initial_restricted`: identified developer wallets from the creator's assessment. After
+    /// creation only the admin can change the list (set_restricted), so a creator key can
+    /// never later remove a developer.
+    pub fn initialize_market(ctx: Context<InitializeMarket>, p: MarketParams, initial_restricted: Vec<Pubkey>) -> Result<()> {
         p.validate()?;
+        require!(initial_restricted.len() <= MAX_RESTRICTED, ErrorCode::TooManyRestricted);
         let creator = ctx.accounts.authority.key();
         let cfg = &ctx.accounts.config;
         require!(creator == cfg.admin || creator == cfg.market_creator, ErrorCode::Unauthorized);
@@ -77,7 +81,11 @@ pub mod longtail {
         m.short_open_interest = 0;
         m.position_count = 0;
         m.restricted = [Pubkey::default(); MAX_RESTRICTED];
-        m.restricted_count = 0;
+        for (i, w) in initial_restricted.iter().enumerate() {
+            require_keys_neq!(*w, Pubkey::default(), ErrorCode::InvalidParams);
+            m.restricted[i] = *w;
+        }
+        m.restricted_count = initial_restricted.len() as u8;
         m.pause_reason = PAUSE_NONE;
         m.last_conf_bps = 0;
         m.last_sources = 0;

@@ -47,7 +47,7 @@ describe("longtail", () => {
   async function createMarket(o: Partial<any> = {}) {
     const tokenMint = Keypair.generate().publicKey; // reference token id (mainnet mint in prod)
     const market = P.market(tokenMint, usdc);
-    await program.methods.initializeMarket(params(tokenMint, o))
+    await program.methods.initializeMarket(params(tokenMint, o), [])
       .accountsPartial({ authority: admin.publicKey, market, collateralMint: usdc, vault: P.vault(market), config })
       .rpc();
     return market;
@@ -286,25 +286,27 @@ describe("longtail", () => {
   it("market creation: only admin or delegated creator; creator cannot administer; collateral fixed by config", async () => {
     const tokenMint = Keypair.generate().publicKey;
     const market = P.market(tokenMint, usdc);
-    await expectErr(program.methods.initializeMarket({ ...params(tokenMint), oracleAuthority: EVE.publicKey })
+    await expectErr(program.methods.initializeMarket({ ...params(tokenMint), oracleAuthority: EVE.publicKey }, [])
       .accountsPartial({ authority: EVE.publicKey, market, collateralMint: usdc, vault: P.vault(market), config })
       .signers([EVE]).rpc(), "Unauthorized");
     // delegated creator can create; market authority is the config admin, not the creator
-    await program.methods.initializeMarket(params(tokenMint))
+    await program.methods.initializeMarket(params(tokenMint), [DEV.publicKey])
       .accountsPartial({ authority: CREATOR.publicKey, market, collateralMint: usdc, vault: P.vault(market), config })
       .signers([CREATOR]).rpc();
     const m = await program.account.market.fetch(market);
     expect(m.authority.toBase58()).to.eq(admin.publicKey.toBase58());
     expect(m.createdBy.toBase58()).to.eq(CREATOR.publicKey.toBase58());
+    expect(m.restrictedCount).to.eq(1); // creator supplies the assessed developer list at creation
+    await expectErr(program.methods.setRestricted([]).accountsPartial({ authority: CREATOR.publicKey, market }).signers([CREATOR]).rpc(), "Unauthorized");
     await expectErr(program.methods.setPaused(true).accountsPartial({ authority: CREATOR.publicKey, market }).signers([CREATOR]).rpc(), "Unauthorized");
     // duplicate canonical market impossible (PDA already exists)
-    await expectErr(program.methods.initializeMarket(params(tokenMint))
+    await expectErr(program.methods.initializeMarket(params(tokenMint), [DEV.publicKey])
       .accountsPartial({ authority: CREATOR.publicKey, market, collateralMint: usdc, vault: P.vault(market), config })
       .signers([CREATOR]).rpc(), "");
     // wrong collateral mint rejected
     const fake = await createMint(conn, admin, admin.publicKey, null, 6);
     const t2 = Keypair.generate().publicKey; const m2 = P.market(t2, fake);
-    await expectErr(program.methods.initializeMarket(params(t2))
+    await expectErr(program.methods.initializeMarket(params(t2), [])
       .accountsPartial({ authority: CREATOR.publicKey, market: m2, collateralMint: fake, vault: P.vault(m2), config })
       .signers([CREATOR]).rpc(), "InvalidParams");
     // only admin may rotate the creator

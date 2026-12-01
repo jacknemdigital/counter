@@ -2,6 +2,12 @@
   "programId": "CShwrxef7YhBNt9fnxPFXSuqFwFcSawjgEoC3NA4GBLj",
   "events": [
     {
+      "at": "2026-12-01T21:58:54.541Z",
+      "event": "V2 program deployed",
+      "sig": "3tF5vbZkye1J7X4DuthLjeyzrWqAHTqRk37qygsMw7cb8aGr1iRHnJ8RpyLZAWjz9Jzj6EdrNzz5QvgJpZmcyh2y",
+      "explorer": "https://explorer.solana.com/tx/3tF5vbZkye1J7X4DuthLjeyzrWqAHTqRk37qygsMw7cb8aGr1iRHnJ8RpyLZAWjz9Jzj6EdrNzz5QvgJpZmcyh2y?cluster=devnet"
+    },
+    {
       "at": "2026-12-01T21:54:23.264Z",
       "event": "V2 config initialized (collateral = test-USDC, market creator = keeper)",
       "config": "7TBMALCBfkwAwCAVNr67PF7TL8ku3RH7p9n81GmFWvPT",
@@ -192,6 +198,17 @@
         }
       },
       "vault": 800
+    },
+    {
+      "at": "2026-12-01T21:58:54.545Z",
+      "event": "V2 program upgraded (initial_restricted at market creation)",
+      "sig": "5a4qkcJLWiA1LYj3DWPJx4s9AK3kK9nMZt9LbVpk15jwpXLFcqeUktZVz7b2Q9wsP2cANHu5iyfM9mCwzFagAcjf",
+      "explorer": "https://explorer.solana.com/tx/5a4qkcJLWiA1LYj3DWPJx4s9AK3kK9nMZt9LbVpk15jwpXLFcqeUktZVz7b2Q9wsP2cANHu5iyfM9mCwzFagAcjf?cluster=devnet"
     }
-  ]
+  ],
+  "project": "Counter V2",
+  "v1ProgramId": "39u7rnDLLzYiB18zLGWYC5vrSq1My6aDNDwZEecyriEf (unchanged, see tag v1.0)",
+  "config": "7TBMALCBfkwAwCAVNr67PF7TL8ku3RH7p9n81GmFWvPT",
+  "keeper": "D1Nq6ej3kpi47ej25Hnee7jitSjEagrM9HSnBxNgWeLS",
+  "testUsdcMint": "GTarvd4g27QzYhnJjvagGTvrFHQuY5zQrkyUAKZxyPiv"
 }

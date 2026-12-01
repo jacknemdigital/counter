@@ -78,18 +78,19 @@ async function createMarket(file: string, extraRestricted: PublicKey[] = []) {
   const a = cfg.assessment;
   if (!a.eligible) throw new Error(`token not eligible: ${a.reasons.join("; ")}`);
   const L = a.limits;
+  const restricted = [...extraRestricted.map((k) => k.toBase58()), ...cfg.restricted].slice(0, 8).map((s: string) => new PublicKey(s));
   if (!(await conn.getAccountInfo(market))) {
     const sig = await program.methods.initializeMarket({
       tokenMint: new PublicKey(cfg.tokenMint), oracleAuthority: keeper.publicKey, leverageBps: L.leverageBps,
       minCollateral: new BN(L.minCollateralUsdc * USDC), maxOrderCollateral: new BN(L.maxOrderCollateralUsdc * USDC),
       maxOpenInterest: new BN(L.maxOpenInterestUsdc * USDC), maxStalenessSecs: new BN(L.maxStalenessSecs),
       maxPriceMoveBps: L.maxPriceMoveBps, refundAfterSecs: new BN(L.refundAfterSecs),
-    }).accountsPartial({ authority: admin.publicKey, market, collateralMint: usdc, vault: P.vault(market), config }).rpc();
-    log("market created", { symbol: cfg.symbol, tokenMint: cfg.tokenMint, market: market.toBase58(), sig });
+    }, restricted).accountsPartial({ authority: admin.publicKey, market, collateralMint: usdc, vault: P.vault(market), config }).rpc();
+    log("market created (with developer restrictions)", { symbol: cfg.symbol, tokenMint: cfg.tokenMint, market: market.toBase58(), restricted: restricted.map((k) => k.toBase58()), sig });
+  } else {
+    const sig = await program.methods.setRestricted(restricted).accountsPartial({ authority: admin.publicKey, market }).rpc();
+    log("developer restrictions set", { market: market.toBase58(), restricted: restricted.map((k) => k.toBase58()), sig });
   }
-  const restricted = [...extraRestricted.map((k) => k.toBase58()), ...cfg.restricted].slice(0, 8).map((s: string) => new PublicKey(s));
-  const sig = await program.methods.setRestricted(restricted).accountsPartial({ authority: admin.publicKey, market }).rpc();
-  log("developer restrictions set", { market: market.toBase58(), restricted: restricted.map((k) => k.toBase58()), sig });
   return market;
 }
 
