@@ -5,7 +5,7 @@
  * IDL can be found at `target/idl/longtail.json`.
  */
 export type Longtail = {
-  "address": "39u7rnDLLzYiB18zLGWYC5vrSq1My6aDNDwZEecyriEf",
+  "address": "CShwrxef7YhBNt9fnxPFXSuqFwFcSawjgEoC3NA4GBLj",
   "metadata": {
     "name": "longtail",
     "version": "0.1.0",
@@ -13,6 +13,37 @@ export type Longtail = {
     "description": "Experimental fully collateralized P2P long/short derivative for long-tail Solana tokens"
   },
   "instructions": [
+    {
+      "name": "cancelExit",
+      "docs": [
+        "Seller withdraws a listing (also works after the position was settled)."
+      ],
+      "discriminator": [
+        32,
+        59,
+        254,
+        50,
+        60,
+        16,
+        49,
+        75
+      ],
+      "accounts": [
+        {
+          "name": "seller",
+          "writable": true,
+          "signer": true,
+          "relations": [
+            "listing"
+          ]
+        },
+        {
+          "name": "listing",
+          "writable": true
+        }
+      ],
+      "args": []
+    },
     {
       "name": "cancelOrder",
       "docs": [
@@ -76,6 +107,39 @@ export type Longtail = {
         }
       ],
       "args": []
+    },
+    {
+      "name": "commitLock",
+      "docs": [
+        "Voluntary commitment: the long holder gives up the right to close or transfer the",
+        "long before `until`. Can only be extended. Not a guarantee against token manipulation."
+      ],
+      "discriminator": [
+        153,
+        216,
+        159,
+        85,
+        15,
+        17,
+        25,
+        179
+      ],
+      "accounts": [
+        {
+          "name": "owner",
+          "signer": true
+        },
+        {
+          "name": "position",
+          "writable": true
+        }
+      ],
+      "args": [
+        {
+          "name": "until",
+          "type": "i64"
+        }
+      ]
     },
     {
       "name": "deposit",
@@ -279,7 +343,82 @@ export type Longtail = {
       ]
     },
     {
+      "name": "initializeConfig",
+      "docs": [
+        "One-time protocol config, callable only by the program upgrade authority.",
+        "Fixes the collateral mint for every market and names the market creator."
+      ],
+      "discriminator": [
+        208,
+        127,
+        21,
+        1,
+        194,
+        190,
+        196,
+        70
+      ],
+      "accounts": [
+        {
+          "name": "authority",
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "config",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  111,
+                  110,
+                  102,
+                  105,
+                  103
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "collateralMint"
+        },
+        {
+          "name": "program",
+          "docs": [
+            "Only the program upgrade authority can create the config (prevents squatting)."
+          ],
+          "address": "CShwrxef7YhBNt9fnxPFXSuqFwFcSawjgEoC3NA4GBLj"
+        },
+        {
+          "name": "programData"
+        },
+        {
+          "name": "systemProgram",
+          "address": "11111111111111111111111111111111"
+        }
+      ],
+      "args": [
+        {
+          "name": "marketCreator",
+          "type": "pubkey"
+        }
+      ]
+    },
+    {
       "name": "initializeMarket",
+      "docs": [
+        "Market creation: signer must be the config admin or the delegated market creator",
+        "(an automated, eligibility-checking service). The market is always administered by",
+        "the config admin, never by the creator, so a creator key cannot later alter markets.",
+        "Collateral mint is fixed by config; PDA seeds make one canonical market per token.",
+        "`initial_restricted`: identified developer wallets from the creator's assessment. After",
+        "creation only the admin can change the list (set_restricted), so a creator key can",
+        "never later remove a developer."
+      ],
       "discriminator": [
         35,
         35,
@@ -324,7 +463,10 @@ export type Longtail = {
           }
         },
         {
-          "name": "collateralMint"
+          "name": "collateralMint",
+          "relations": [
+            "config"
+          ]
         },
         {
           "name": "vault",
@@ -349,15 +491,25 @@ export type Longtail = {
           }
         },
         {
-          "name": "program",
+          "name": "config",
           "docs": [
-            "Market creation is gated to the program's upgrade authority so nobody can",
-            "squat a token's canonical market PDA with a malicious oracle authority."
+            "Creator authorization + fixed collateral mint come from config (see initialize_market)."
           ],
-          "address": "39u7rnDLLzYiB18zLGWYC5vrSq1My6aDNDwZEecyriEf"
-        },
-        {
-          "name": "programData"
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  111,
+                  110,
+                  102,
+                  105,
+                  103
+                ]
+              }
+            ]
+          }
         },
         {
           "name": "tokenProgram",
@@ -376,6 +528,82 @@ export type Longtail = {
               "name": "marketParams"
             }
           }
+        },
+        {
+          "name": "initialRestricted",
+          "type": {
+            "vec": "pubkey"
+          }
+        }
+      ]
+    },
+    {
+      "name": "listExit",
+      "docs": [
+        "List one side of a position for transfer at the oracle mark. `min_proceeds` (0 = any)",
+        "protects the seller. The listing never moves funds by itself."
+      ],
+      "discriminator": [
+        188,
+        63,
+        244,
+        76,
+        159,
+        185,
+        154,
+        48
+      ],
+      "accounts": [
+        {
+          "name": "seller",
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "position"
+        },
+        {
+          "name": "listing",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  101,
+                  120,
+                  105,
+                  116
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "position"
+              },
+              {
+                "kind": "arg",
+                "path": "side"
+              }
+            ]
+          }
+        },
+        {
+          "name": "systemProgram",
+          "address": "11111111111111111111111111111111"
+        }
+      ],
+      "args": [
+        {
+          "name": "side",
+          "type": {
+            "defined": {
+              "name": "side"
+            }
+          }
+        },
+        {
+          "name": "minProceeds",
+          "type": "u64"
         }
       ]
     },
@@ -592,6 +820,53 @@ export type Longtail = {
       "args": []
     },
     {
+      "name": "setMarketCreator",
+      "discriminator": [
+        39,
+        2,
+        150,
+        132,
+        27,
+        188,
+        72,
+        48
+      ],
+      "accounts": [
+        {
+          "name": "admin",
+          "signer": true,
+          "relations": [
+            "config"
+          ]
+        },
+        {
+          "name": "config",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  111,
+                  110,
+                  102,
+                  105,
+                  103
+                ]
+              }
+            ]
+          }
+        }
+      ],
+      "args": [
+        {
+          "name": "marketCreator",
+          "type": "pubkey"
+        }
+      ]
+    },
+    {
       "name": "setPaused",
       "discriminator": [
         91,
@@ -760,6 +1035,263 @@ export type Longtail = {
       "args": []
     },
     {
+      "name": "splitPosition",
+      "docs": [
+        "Split `amount` per side off a position into a new position with identical terms and",
+        "owners (either owner may call). Economically neutral up to 1 micro-unit of rounding;",
+        "enables partial exits (split, then list the new part). Ledger totals are unchanged."
+      ],
+      "discriminator": [
+        172,
+        241,
+        221,
+        138,
+        161,
+        29,
+        253,
+        42
+      ],
+      "accounts": [
+        {
+          "name": "caller",
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "market",
+          "writable": true,
+          "relations": [
+            "position",
+            "longUser",
+            "shortUser"
+          ]
+        },
+        {
+          "name": "position",
+          "writable": true
+        },
+        {
+          "name": "newPosition",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  112,
+                  111,
+                  115,
+                  105,
+                  116,
+                  105,
+                  111,
+                  110
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "market"
+              },
+              {
+                "kind": "account",
+                "path": "market.positionCount",
+                "account": "market"
+              }
+            ]
+          }
+        },
+        {
+          "name": "longUser",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  117,
+                  115,
+                  101,
+                  114
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "market"
+              },
+              {
+                "kind": "account",
+                "path": "position.longOwner",
+                "account": "position"
+              }
+            ]
+          }
+        },
+        {
+          "name": "shortUser",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  117,
+                  115,
+                  101,
+                  114
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "market"
+              },
+              {
+                "kind": "account",
+                "path": "position.shortOwner",
+                "account": "position"
+              }
+            ]
+          }
+        },
+        {
+          "name": "systemProgram",
+          "address": "11111111111111111111111111111111"
+        }
+      ],
+      "args": [
+        {
+          "name": "amount",
+          "type": "u64"
+        }
+      ]
+    },
+    {
+      "name": "takeExit",
+      "docs": [
+        "Buyer takes over a listed side, paying the side's current equity E (at a fresh,",
+        "unpaused oracle price) to the seller. The pair's escrow and the counterparty's",
+        "terms are untouched: buyer.free -= E; buyer.locked += C; seller.locked -= C; seller.free += E."
+      ],
+      "discriminator": [
+        182,
+        232,
+        208,
+        186,
+        94,
+        186,
+        248,
+        253
+      ],
+      "accounts": [
+        {
+          "name": "buyer",
+          "signer": true
+        },
+        {
+          "name": "market",
+          "relations": [
+            "position",
+            "listing",
+            "sellerUser",
+            "buyerUser"
+          ]
+        },
+        {
+          "name": "position",
+          "writable": true,
+          "relations": [
+            "listing"
+          ]
+        },
+        {
+          "name": "listing",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  101,
+                  120,
+                  105,
+                  116
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "position"
+              },
+              {
+                "kind": "account",
+                "path": "listing.side",
+                "account": "exitListing"
+              }
+            ]
+          }
+        },
+        {
+          "name": "sellerWallet",
+          "writable": true
+        },
+        {
+          "name": "sellerUser",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  117,
+                  115,
+                  101,
+                  114
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "market"
+              },
+              {
+                "kind": "account",
+                "path": "listing.seller",
+                "account": "exitListing"
+              }
+            ]
+          }
+        },
+        {
+          "name": "buyerUser",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  117,
+                  115,
+                  101,
+                  114
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "market"
+              },
+              {
+                "kind": "account",
+                "path": "buyer"
+              }
+            ]
+          }
+        }
+      ],
+      "args": [
+        {
+          "name": "maxCost",
+          "type": "u64"
+        }
+      ]
+    },
+    {
       "name": "updateMarketParams",
       "discriminator": [
         70,
@@ -800,7 +1332,9 @@ export type Longtail = {
       "docs": [
         "Trusted, disclosed price updater. A jump larger than `max_price_move_bps`",
         "is recorded but pauses the market (no new exposure, no ordinary settlement)",
-        "until the authority reviews it."
+        "until the authority reviews it.",
+        "`conf_bps`: max divergence among the aggregated pools; `sources`: independent pools used.",
+        "Both are recorded for transparency (they come from the same trusted keeper)."
       ],
       "discriminator": [
         61,
@@ -829,6 +1363,14 @@ export type Longtail = {
         {
           "name": "price",
           "type": "u64"
+        },
+        {
+          "name": "confBps",
+          "type": "u16"
+        },
+        {
+          "name": "sources",
+          "type": "u8"
         }
       ]
     },
@@ -909,6 +1451,32 @@ export type Longtail = {
   ],
   "accounts": [
     {
+      "name": "config",
+      "discriminator": [
+        155,
+        12,
+        170,
+        224,
+        30,
+        250,
+        204,
+        130
+      ]
+    },
+    {
+      "name": "exitListing",
+      "discriminator": [
+        101,
+        25,
+        102,
+        10,
+        104,
+        130,
+        134,
+        56
+      ]
+    },
+    {
       "name": "market",
       "discriminator": [
         219,
@@ -962,6 +1530,45 @@ export type Longtail = {
     }
   ],
   "events": [
+    {
+      "name": "exitListed",
+      "discriminator": [
+        232,
+        47,
+        139,
+        180,
+        144,
+        27,
+        94,
+        39
+      ]
+    },
+    {
+      "name": "exitTaken",
+      "discriminator": [
+        145,
+        41,
+        213,
+        218,
+        37,
+        255,
+        194,
+        121
+      ]
+    },
+    {
+      "name": "lockCommitted",
+      "discriminator": [
+        171,
+        182,
+        146,
+        140,
+        167,
+        194,
+        136,
+        35
+      ]
+    },
     {
       "name": "marketCreated",
       "discriminator": [
@@ -1038,6 +1645,19 @@ export type Longtail = {
         116,
         252,
         221
+      ]
+    },
+    {
+      "name": "positionSplit",
+      "discriminator": [
+        5,
+        144,
+        121,
+        43,
+        146,
+        210,
+        116,
+        5
       ]
     },
     {
@@ -1149,9 +1769,211 @@ export type Longtail = {
       "code": 6018,
       "name": "accountingViolation",
       "msg": "Accounting invariant violated"
+    },
+    {
+      "code": 6019,
+      "name": "notSideOwner",
+      "msg": "Signer does not hold that side of the position"
+    },
+    {
+      "code": 6020,
+      "name": "lockActive",
+      "msg": "Long is under a voluntary commitment lock"
+    },
+    {
+      "code": 6021,
+      "name": "equityTooLow",
+      "msg": "Side equity below the transfer minimum (25% of collateral)"
+    },
+    {
+      "code": 6022,
+      "name": "proceedsBelowMinimum",
+      "msg": "Exit proceeds below the seller's minimum"
+    },
+    {
+      "code": 6023,
+      "name": "costAboveMaximum",
+      "msg": "Exit cost above the buyer's maximum"
+    },
+    {
+      "code": 6024,
+      "name": "invalidLock",
+      "msg": "Invalid lock time"
     }
   ],
   "types": [
+    {
+      "name": "config",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "admin",
+            "type": "pubkey"
+          },
+          {
+            "name": "marketCreator",
+            "type": "pubkey"
+          },
+          {
+            "name": "collateralMint",
+            "type": "pubkey"
+          },
+          {
+            "name": "bump",
+            "type": "u8"
+          }
+        ]
+      }
+    },
+    {
+      "name": "exitListed",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "market",
+            "type": "pubkey"
+          },
+          {
+            "name": "position",
+            "type": "pubkey"
+          },
+          {
+            "name": "side",
+            "type": {
+              "defined": {
+                "name": "side"
+              }
+            }
+          },
+          {
+            "name": "seller",
+            "type": "pubkey"
+          },
+          {
+            "name": "minProceeds",
+            "type": "u64"
+          }
+        ]
+      }
+    },
+    {
+      "name": "exitListing",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "market",
+            "type": "pubkey"
+          },
+          {
+            "name": "position",
+            "type": "pubkey"
+          },
+          {
+            "name": "side",
+            "type": {
+              "defined": {
+                "name": "side"
+              }
+            }
+          },
+          {
+            "name": "seller",
+            "type": "pubkey"
+          },
+          {
+            "name": "minProceeds",
+            "type": "u64"
+          },
+          {
+            "name": "createdTs",
+            "type": "i64"
+          },
+          {
+            "name": "bump",
+            "type": "u8"
+          }
+        ]
+      }
+    },
+    {
+      "name": "exitTaken",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "market",
+            "type": "pubkey"
+          },
+          {
+            "name": "position",
+            "type": "pubkey"
+          },
+          {
+            "name": "side",
+            "type": {
+              "defined": {
+                "name": "side"
+              }
+            }
+          },
+          {
+            "name": "seller",
+            "type": "pubkey"
+          },
+          {
+            "name": "buyer",
+            "type": "pubkey"
+          },
+          {
+            "name": "price",
+            "type": "u64"
+          },
+          {
+            "name": "proceeds",
+            "type": "u64"
+          },
+          {
+            "name": "collateral",
+            "type": "u64"
+          },
+          {
+            "name": "ts",
+            "type": "i64"
+          }
+        ]
+      }
+    },
+    {
+      "name": "lockCommitted",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "market",
+            "type": "pubkey"
+          },
+          {
+            "name": "position",
+            "type": "pubkey"
+          },
+          {
+            "name": "owner",
+            "type": "pubkey"
+          },
+          {
+            "name": "collateral",
+            "type": "u64"
+          },
+          {
+            "name": "until",
+            "type": "i64"
+          }
+        ]
+      }
+    },
     {
       "name": "market",
       "type": {
@@ -1253,6 +2075,26 @@ export type Longtail = {
           {
             "name": "vaultBump",
             "type": "u8"
+          },
+          {
+            "name": "pauseReason",
+            "type": "u8"
+          },
+          {
+            "name": "lastConfBps",
+            "type": "u16"
+          },
+          {
+            "name": "lastSources",
+            "type": "u8"
+          },
+          {
+            "name": "matchedVolume",
+            "type": "u64"
+          },
+          {
+            "name": "createdBy",
+            "type": "pubkey"
           }
         ]
       }
@@ -1467,6 +2309,10 @@ export type Longtail = {
             "type": "pubkey"
           },
           {
+            "name": "lockUntil",
+            "type": "i64"
+          },
+          {
             "name": "bump",
             "type": "u8"
           }
@@ -1505,6 +2351,10 @@ export type Longtail = {
           {
             "name": "entryPrice",
             "type": "u64"
+          },
+          {
+            "name": "ts",
+            "type": "i64"
           }
         ]
       }
@@ -1542,6 +2392,30 @@ export type Longtail = {
       }
     },
     {
+      "name": "positionSplit",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "market",
+            "type": "pubkey"
+          },
+          {
+            "name": "position",
+            "type": "pubkey"
+          },
+          {
+            "name": "newPosition",
+            "type": "pubkey"
+          },
+          {
+            "name": "amount",
+            "type": "u64"
+          }
+        ]
+      }
+    },
+    {
       "name": "priceUpdated",
       "type": {
         "kind": "struct",
@@ -1557,6 +2431,14 @@ export type Longtail = {
           {
             "name": "ts",
             "type": "i64"
+          },
+          {
+            "name": "confBps",
+            "type": "u16"
+          },
+          {
+            "name": "sources",
+            "type": "u8"
           }
         ]
       }

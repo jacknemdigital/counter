@@ -4,7 +4,7 @@ import { PublicKey } from "@solana/web3.js";
 export const PRICE_SCALE = 1_000_000_000_000n;
 export const USDC = 1_000_000;
 export const BPS = 10_000n;
-export const PROGRAM_ID = new PublicKey(process.env.NEXT_PUBLIC_PROGRAM_ID || "39u7rnDLLzYiB18zLGWYC5vrSq1My6aDNDwZEecyriEf");
+export const PROGRAM_ID = new PublicKey(process.env.NEXT_PUBLIC_PROGRAM_ID || "CShwrxef7YhBNt9fnxPFXSuqFwFcSawjgEoC3NA4GBLj");
 export const CLUSTER_URL = process.env.NEXT_PUBLIC_CLUSTER_URL || "https://api.devnet.solana.com";
 export const USDC_MINT_STR = process.env.NEXT_PUBLIC_USDC_MINT || "";
 export const BPF_LOADER = new PublicKey("BPFLoaderUpgradeab1e11111111111111111111111");
@@ -20,9 +20,13 @@ export function pdas(programId: PublicKey) {
     vault: (market: PublicKey) => f([enc("vault"), market.toBuffer()]),
     user: (market: PublicKey, owner: PublicKey) => f([enc("user"), market.toBuffer(), owner.toBuffer()]),
     order: (market: PublicKey, owner: PublicKey, nonce: number | bigint) => f([enc("order"), market.toBuffer(), owner.toBuffer(), u64le(nonce)]),
+    config: () => f([enc("config")]),
+    exit: (position: PublicKey, side: "long" | "short") => f([enc("exit"), position.toBuffer(), Buffer.from([side === "long" ? 0 : 1])]),
     position: (market: PublicKey, id: number | bigint | anchor.BN) => f([enc("position"), market.toBuffer(), u64le(id)]),
   };
 }
+/** Side equity of a matched pair at `price` (same integer math as the program). */
+export const equity = (c: bigint, entry: bigint, price: bigint, levBps: bigint, side: "long" | "short"): bigint => payouts(c, entry, price, levBps)[side === "long" ? 0 : 1];
 export const programData = () => PublicKey.findProgramAddressSync([PROGRAM_ID.toBuffer()], BPF_LOADER)[0];
 
 export function toPrice(usd: number): anchor.BN {

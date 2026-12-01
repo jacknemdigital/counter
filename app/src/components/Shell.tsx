@@ -5,6 +5,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { WalletMultiButton } from "@solana/wallet-adapter-react-ui";
 import { Search, X, ExternalLink, Loader2, Check, AlertTriangle } from "lucide-react";
 import { useCounter } from "./CounterProvider";
+import Onboarding from "./Onboarding";
 import { explorerTx } from "../lib/client";
 import { isMint, fmtAmt } from "../lib/format";
 
@@ -49,12 +50,13 @@ function ToastView() {
     return () => clearTimeout(t);
   }, [toast, dismissToast]);
   if (!toast) return null;
-  const st = { wallet: ["Awaiting wallet approval", <Loader2 key="i" size={14} className="spin" />], submitted: ["Submitted", <Loader2 key="i" size={14} />], confirmed: ["Confirmed", <Check key="i" size={14} className="long" />], failed: ["Failed", <AlertTriangle key="i" size={14} className="short" />] }[toast.state];
+  const st = { wallet: ["Awaiting wallet approval", <Loader2 key="i" size={14} className="spin" />], submitted: ["Submitted", <Loader2 key="i" size={14} className="spin" />], confirmed: ["Confirmed", <Check key="i" size={14} className="long" />], failed: ["Failed", <AlertTriangle key="i" size={14} className="short" />] }[toast.state];
   return (
     <div className="toast" role="status">
       <div className="row"><span className="grow" style={{ fontWeight: 600 }}>{toast.label}</span>{st[1]}<span className="t2">{st[0]}</span>
         <button className="btn sm ghost" onClick={dismissToast} aria-label="Dismiss"><X size={12} /></button></div>
-      {toast.state === "wallet" && <div className="muted small" style={{ marginTop: 4 }}>Approve in your wallet. Submitting after approval; this waits for confirmation.</div>}
+      {toast.state === "wallet" && <div className="muted small" style={{ marginTop: 4 }}>Approve in your wallet.</div>}
+      {toast.state === "submitted" && <div className="muted small" style={{ marginTop: 4 }}>Submitted; waiting for confirmation.</div>}
       {toast.error && <div className="short" style={{ marginTop: 4 }}>{toast.error}</div>}
       {toast.sigs.map((s) => <div key={s} style={{ marginTop: 4 }}><a href={explorerTx(s)} target="_blank" rel="noreferrer" className="mono">{s.slice(0, 16)}… <ExternalLink size={11} style={{ verticalAlign: "-1px" }} /></a></div>)}
     </div>
@@ -65,10 +67,10 @@ export default function Shell({ children }: { children: ReactNode }) {
   return (
     <>
       <Nav />
-      <main>{children}</main>
+      <main><Onboarding />{children}</main>
       <ToastView />
       <footer className="statusbar">
-        <span>Experimental · Solana devnet · test-USDC has no value · Prices: CoinGecko on-chain API via a disclosed keeper</span>
+        <span>Experimental · Solana devnet · test-USDC has no value · Reference price: multi-pool aggregate of CoinGecko on-chain data, posted by a disclosed trusted keeper (not a decentralized oracle)</span>
         <span className="grow" />
         <a href="https://github.com/jacknemdigital/counter" target="_blank" rel="noreferrer">GitHub</a>
       </footer>

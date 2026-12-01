@@ -32,7 +32,22 @@ Branch `v2`. The V1 fallback is tag `v1.0` on `main`: program `39u7rnDLLzYiB18zL
 ## Market Movers & Liquidity Opportunities (added requirement)
 Data (Workstream B): gainers/losers by interval, volume spikes, liquidity changes between real snapshots, new eligible tokens, and a documented `activityScore` built from real market fields. Frontend: combines that with real on-chain unmatched long/short collateral to rank opportunities. It clearly separates eligible tokens, deployed markets and immediately executable exposure. No pooled vaults, strategies or market making.
 
-## In progress / next
-- Workstream B (discovery universe ≥1k tokens, eligibility factors, `/api/universe`, `/api/oracle`).
-- Workstream C (frontend V2: exits, splits, locks, activity, market creation flow, onboarding).
-- Browser-signed lifecycle via an injected test wallet; publish to Vercel (needs `vercel login`).
+## Discovery (Workstream B), done
+- 1,385 unique real Solana tokens from 121 CoinGecko on-chain API requests and 14 mainnet RPC batches (`intel/data/universe.json`, snapshot 2026-12-01 22:13 UTC). Tiers: 39 eligible, 86 watch, 1,258 ineligible, 2 insufficient data.
+- Factor-based screen (docs/ELIGIBILITY.md), `activityScore`, Movers views (gainers/losers by interval, volume spikes, liquidity changes once a second snapshot exists, new eligible). Multi-pool oracle aggregation (`intel/src/oracle.ts`). 19 intel tests passing.
+
+## Frontend V2 (Workstream C), done
+- Discover: real stats strip, Market Movers & Opportunities module (opportunities ranked by real on-chain unmatched collateral plus activity), 1,385-token table with views, search, watchlist and factor drawer.
+- Trade: market selector, reference vs spot price, oracle sources and divergence, create-market flow for eligible tokens, order book plus "Positions for sale", Take (batched across orders) vs Post, sell/split/settle/commit actions, Trades/Oracle/Developers tabs from on-chain events.
+- Portfolio: equity-based totals (free + side equity; locked is shown as escrow), positions across markets, history from events. Onboarding checklist.
+- Performance: one cached server route `/api/chain` (5s TTL, in-flight dedupe, optional private `SOLANA_RPC_URL`) replaced about 10 parallel browser RPC scans per 15s, which had caused 429s on the public devnet RPC. Measured: first call 0.48s, cached 0.003s.
+
+## Browser-signed lifecycle (verified 2026-12-01)
+Done in Chromium through the real app UI and wallet-adapter path, using an injected Wallet Standard test wallet (e2e/). All transactions are on devnet; see `deployments/devnet-v2.json`:
+the keeper created the CLAUDIA market via `/api/create-market`, A deposited and posted a long, B deposited and took it as short, A listed the long, C deposited and bought it at the mark, and B settled the pair. The developer short was blocked in the UI with an explanation. The on-chain rejection is in the v2-demo evidence.
+Bugs found and fixed: RPC rate limiting (see above); the activity route attributed events to the wrong signatures because batch RPC responses are unordered (it now reads the signature from each transaction).
+Not covered in-browser: split, commit lock and multi-order batched take (those instructions are covered by integration tests and the CLI v2-demo). Real Phantom on devnet hasn't been tried.
+
+## Next
+- Publish: push the `v2` branch, then Vercel (`! npx vercel login`; Root Directory `app`; env `NEXT_PUBLIC_*`, `KEEPER_KEYPAIR`, optional `SOLANA_RPC_URL`).
+- Second universe snapshot to populate liquidity changes; refresh README / SUBMISSION for V2.

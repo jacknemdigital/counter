@@ -204,11 +204,77 @@
       "event": "V2 program upgraded (initial_restricted at market creation)",
       "sig": "5a4qkcJLWiA1LYj3DWPJx4s9AK3kK9nMZt9LbVpk15jwpXLFcqeUktZVz7b2Q9wsP2cANHu5iyfM9mCwzFagAcjf",
       "explorer": "https://explorer.solana.com/tx/5a4qkcJLWiA1LYj3DWPJx4s9AK3kK9nMZt9LbVpk15jwpXLFcqeUktZVz7b2Q9wsP2cANHu5iyfM9mCwzFagAcjf?cluster=devnet"
+    },
+    {
+      "at": "2026-12-01T22:37:02.946Z",
+      "event": "web app: keeper creates CLAUDIA V2 market via /api/create-market (delegated creator)",
+      "sig": "4pKsMZGn99xkptD7sDkdgR3x9BxYViUdrMvdxZ4JaiDTiahVe6CYXLVhcrH3KDegTcg37qxAiYpL3ScrMAWaVGPg",
+      "explorer": "https://explorer.solana.com/tx/4pKsMZGn99xkptD7sDkdgR3x9BxYViUdrMvdxZ4JaiDTiahVe6CYXLVhcrH3KDegTcg37qxAiYpL3ScrMAWaVGPg?cluster=devnet"
+    },
+    {
+      "at": "2026-12-01T22:37:02.947Z",
+      "event": "browser-signed: A deposits 100",
+      "sig": "qJ9krZS2GD3iMvt7Dkhy437hSUKf7qdU3ViBb7BzCwkUSCjKTPsPGH9GVwMGcaVDhVvfnnL6Pb9QyFinWcwk3gz",
+      "explorer": "https://explorer.solana.com/tx/qJ9krZS2GD3iMvt7Dkhy437hSUKf7qdU3ViBb7BzCwkUSCjKTPsPGH9GVwMGcaVDhVvfnnL6Pb9QyFinWcwk3gz?cluster=devnet",
+      "note": "signed in Chromium via an injected Wallet Standard test wallet (devnet keys), through the app UI"
+    },
+    {
+      "at": "2026-12-01T22:37:02.947Z",
+      "event": "browser-signed: A posts LONG 20 (resting)",
+      "sig": "AxtAAjGNzb8ZCkVKKW7E3Lwe3JhMLwZWA5hoA98WoeKcea2G1sdYoz9PMP65u1fUpPzozbZuByhzSKg1GvfFbyW",
+      "explorer": "https://explorer.solana.com/tx/AxtAAjGNzb8ZCkVKKW7E3Lwe3JhMLwZWA5hoA98WoeKcea2G1sdYoz9PMP65u1fUpPzozbZuByhzSKg1GvfFbyW?cluster=devnet",
+      "note": "signed in Chromium via an injected Wallet Standard test wallet (devnet keys), through the app UI"
+    },
+    {
+      "at": "2026-12-01T22:37:02.947Z",
+      "event": "browser-signed: B deposits 100",
+      "sig": "32ToCsRg8Jk7dYC1g8NdsnBshuc2nhDTJfvo36mfjvVFoc6XcRJ5CHGMLsQMqoXyUpTBaQd4Zc3gNR5ga9zjDi8D",
+      "explorer": "https://explorer.solana.com/tx/32ToCsRg8Jk7dYC1g8NdsnBshuc2nhDTJfvo36mfjvVFoc6XcRJ5CHGMLsQMqoXyUpTBaQd4Zc3gNR5ga9zjDi8D?cluster=devnet",
+      "note": "signed in Chromium via an injected Wallet Standard test wallet (devnet keys), through the app UI"
+    },
+    {
+      "at": "2026-12-01T22:37:02.947Z",
+      "event": "browser-signed: B takes A long as SHORT 20 (matched)",
+      "sig": "26mPTrY3NrudVUmTwyEnBoJtByECkD83vYuAcv5sdMUYc89AZkEXLDyHyJJT1Te94wMpjXyd9WVoraTyXFTqbn3r",
+      "explorer": "https://explorer.solana.com/tx/26mPTrY3NrudVUmTwyEnBoJtByECkD83vYuAcv5sdMUYc89AZkEXLDyHyJJT1Te94wMpjXyd9WVoraTyXFTqbn3r?cluster=devnet",
+      "note": "signed in Chromium via an injected Wallet Standard test wallet (devnet keys), through the app UI"
+    },
+    {
+      "at": "2026-12-01T22:37:02.947Z",
+      "event": "browser-signed: A lists LONG for exit at mark",
+      "sig": "355nGLSr4NsuzX6LDDVZvYMcAYZ1vswkYjh6EPzK5pcAygwiqAKmTzztZhBzmNsaWsssTPZuu58wFcpakNQFpAnt",
+      "explorer": "https://explorer.solana.com/tx/355nGLSr4NsuzX6LDDVZvYMcAYZ1vswkYjh6EPzK5pcAygwiqAKmTzztZhBzmNsaWsssTPZuu58wFcpakNQFpAnt?cluster=devnet",
+      "note": "signed in Chromium via an injected Wallet Standard test wallet (devnet keys), through the app UI"
+    },
+    {
+      "at": "2026-12-01T22:37:02.947Z",
+      "event": "browser-signed: C deposits 100",
+      "sig": "2nT5rVaAfww3qDw5y4eEzU9mEfLVgaJYQir6TPfDZ85y6ZdYNWipF82zVo4LyPSoR98cEzjYMWK95ArphLyUpGYe",
+      "explorer": "https://explorer.solana.com/tx/2nT5rVaAfww3qDw5y4eEzU9mEfLVgaJYQir6TPfDZ85y6ZdYNWipF82zVo4LyPSoR98cEzjYMWK95ArphLyUpGYe?cluster=devnet",
+      "note": "signed in Chromium via an injected Wallet Standard test wallet (devnet keys), through the app UI"
+    },
+    {
+      "at": "2026-12-01T22:37:02.947Z",
+      "event": "browser-signed: C buys A long at mark (B unaffected)",
+      "sig": "2eigrqmRjMeypNiqSxRLPGxMPdnNaqjKEdMbcEpMRCNMRgZcmC1e6c6QyAEaRJvJLKpA9xL8eNy1NSr1PMkJJifB",
+      "explorer": "https://explorer.solana.com/tx/2eigrqmRjMeypNiqSxRLPGxMPdnNaqjKEdMbcEpMRCNMRgZcmC1e6c6QyAEaRJvJLKpA9xL8eNy1NSr1PMkJJifB?cluster=devnet",
+      "note": "signed in Chromium via an injected Wallet Standard test wallet (devnet keys), through the app UI"
+    },
+    {
+      "at": "2026-12-01T22:37:02.947Z",
+      "event": "browser-signed: B settles pair (C long 20 / B short 20)",
+      "sig": "2GJXKxYaDwM3T5fhWd2MLvzjHpoFtyMAdY47GH72yf2GK5QMopu1Fca4M4a6sPsVkimZhtJXX8vdcbjcZFneDiio",
+      "explorer": "https://explorer.solana.com/tx/2GJXKxYaDwM3T5fhWd2MLvzjHpoFtyMAdY47GH72yf2GK5QMopu1Fca4M4a6sPsVkimZhtJXX8vdcbjcZFneDiio?cluster=devnet",
+      "note": "signed in Chromium via an injected Wallet Standard test wallet (devnet keys), through the app UI"
     }
   ],
   "project": "Counter V2",
   "v1ProgramId": "39u7rnDLLzYiB18zLGWYC5vrSq1My6aDNDwZEecyriEf (unchanged, see tag v1.0)",
   "config": "7TBMALCBfkwAwCAVNr67PF7TL8ku3RH7p9n81GmFWvPT",
   "keeper": "D1Nq6ej3kpi47ej25Hnee7jitSjEagrM9HSnBxNgWeLS",
-  "testUsdcMint": "GTarvd4g27QzYhnJjvagGTvrFHQuY5zQrkyUAKZxyPiv"
+  "testUsdcMint": "GTarvd4g27QzYhnJjvagGTvrFHQuY5zQrkyUAKZxyPiv",
+  "markets": {
+    "STONK": "EX8y2KrQXX3XC1H8T45PoJSz4boLtYdAZiXBukPiJWdK",
+    "CLAUDIA": "4yk3MkydHLPrTnECEXwrNwP6sop7SQYCAqrjs4WnMYMh"
+  }
 }

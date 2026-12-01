@@ -7,13 +7,16 @@ export function TokenImg({ url, size = 20 }: { url: string | null | undefined; s
   return url ? <img src={url} alt="" width={size} height={size} style={{ width: size, height: size, borderRadius: "50%", objectFit: "cover", flex: "none" }} loading="lazy" referrerPolicy="no-referrer" />
     : <span className="ph" style={{ width: size, height: size, borderRadius: "50%", background: "var(--elevated)", display: "inline-block", flex: "none" }} />;
 }
-export type Status = "active" | "paused" | "eligible" | "ineligible" | "insufficient";
+export type Status = "executable" | "deployed" | "paused" | "eligible" | "watch" | "ineligible" | "insufficient";
 export function StatusBadge({ s }: { s: Status }) {
   const m: Record<Status, [string, string, string?]> = {
-    active: ["Active", "active"], paused: ["Paused", "paused"],
-    eligible: ["Eligible*", "elig", "Pre-screen passed; not deployed. Eligibility ≠ counterparty liquidity."],
-    ineligible: ["Ineligible", "inelig", "Fails the cheap pre-screen (liquidity, volume, market cap or pool age)."],
-    insufficient: ["Insufficient data", "insuf", "Market cap, liquidity or pool age not reported."],
+    executable: ["Executable", "exec", "Deployed, with resting orders or positions for sale you can act on now."],
+    deployed: ["Deployed · no orders", "active", "A Counter market exists but nothing is resting. Post the first order."],
+    paused: ["Paused", "paused", "Trading is paused (admin or circuit breaker)."],
+    eligible: ["Eligible", "elig", "Passes the eligibility screen; not deployed. Eligibility is not safety and not counterparty demand."],
+    watch: ["Watch", "watch", "Passes hard checks but has several warnings."],
+    ineligible: ["Ineligible", "inelig", "Fails at least one hard eligibility check."],
+    insufficient: ["Insufficient data", "insuf", "Not enough reported data to screen."],
   };
   const [t, c, tip] = m[s];
   return <span className={`badge ${c} ${tip ? "tip" : ""}`} data-tip={tip}>{t}</span>;

@@ -1,5 +1,5 @@
 {
-  "address": "39u7rnDLLzYiB18zLGWYC5vrSq1My6aDNDwZEecyriEf",
+  "address": "CShwrxef7YhBNt9fnxPFXSuqFwFcSawjgEoC3NA4GBLj",
   "metadata": {
     "name": "longtail",
     "version": "0.1.0",
@@ -7,6 +7,37 @@
     "description": "Experimental fully collateralized P2P long/short derivative for long-tail Solana tokens"
   },
   "instructions": [
+    {
+      "name": "cancel_exit",
+      "docs": [
+        "Seller withdraws a listing (also works after the position was settled)."
+      ],
+      "discriminator": [
+        32,
+        59,
+        254,
+        50,
+        60,
+        16,
+        49,
+        75
+      ],
+      "accounts": [
+        {
+          "name": "seller",
+          "writable": true,
+          "signer": true,
+          "relations": [
+            "listing"
+          ]
+        },
+        {
+          "name": "listing",
+          "writable": true
+        }
+      ],
+      "args": []
+    },
     {
       "name": "cancel_order",
       "docs": [
@@ -70,6 +101,39 @@
         }
       ],
       "args": []
+    },
+    {
+      "name": "commit_lock",
+      "docs": [
+        "Voluntary commitment: the long holder gives up the right to close or transfer the",
+        "long before `until`. Can only be extended. Not a guarantee against token manipulation."
+      ],
+      "discriminator": [
+        153,
+        216,
+        159,
+        85,
+        15,
+        17,
+        25,
+        179
+      ],
+      "accounts": [
+        {
+          "name": "owner",
+          "signer": true
+        },
+        {
+          "name": "position",
+          "writable": true
+        }
+      ],
+      "args": [
+        {
+          "name": "until",
+          "type": "i64"
+        }
+      ]
     },
     {
       "name": "deposit",
@@ -273,7 +337,82 @@
       ]
     },
     {
+      "name": "initialize_config",
+      "docs": [
+        "One-time protocol config, callable only by the program upgrade authority.",
+        "Fixes the collateral mint for every market and names the market creator."
+      ],
+      "discriminator": [
+        208,
+        127,
+        21,
+        1,
+        194,
+        190,
+        196,
+        70
+      ],
+      "accounts": [
+        {
+          "name": "authority",
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "config",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  111,
+                  110,
+                  102,
+                  105,
+                  103
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "collateral_mint"
+        },
+        {
+          "name": "program",
+          "docs": [
+            "Only the program upgrade authority can create the config (prevents squatting)."
+          ],
+          "address": "CShwrxef7YhBNt9fnxPFXSuqFwFcSawjgEoC3NA4GBLj"
+        },
+        {
+          "name": "program_data"
+        },
+        {
+          "name": "system_program",
+          "address": "11111111111111111111111111111111"
+        }
+      ],
+      "args": [
+        {
+          "name": "market_creator",
+          "type": "pubkey"
+        }
+      ]
+    },
+    {
       "name": "initialize_market",
+      "docs": [
+        "Market creation: signer must be the config admin or the delegated market creator",
+        "(an automated, eligibility-checking service). The market is always administered by",
+        "the config admin, never by the creator, so a creator key cannot later alter markets.",
+        "Collateral mint is fixed by config; PDA seeds make one canonical market per token.",
+        "`initial_restricted`: identified developer wallets from the creator's assessment. After",
+        "creation only the admin can change the list (set_restricted), so a creator key can",
+        "never later remove a developer."
+      ],
       "discriminator": [
         35,
         35,
@@ -318,7 +457,10 @@
           }
         },
         {
-          "name": "collateral_mint"
+          "name": "collateral_mint",
+          "relations": [
+            "config"
+          ]
         },
         {
           "name": "vault",
@@ -343,15 +485,25 @@
           }
         },
         {
-          "name": "program",
+          "name": "config",
           "docs": [
-            "Market creation is gated to the program's upgrade authority so nobody can",
-            "squat a token's canonical market PDA with a malicious oracle authority."
+            "Creator authorization + fixed collateral mint come from config (see initialize_market)."
           ],
-          "address": "39u7rnDLLzYiB18zLGWYC5vrSq1My6aDNDwZEecyriEf"
-        },
-        {
-          "name": "program_data"
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  111,
+                  110,
+                  102,
+                  105,
+                  103
+                ]
+              }
+            ]
+          }
         },
         {
           "name": "token_program",
@@ -370,6 +522,82 @@
               "name": "MarketParams"
             }
           }
+        },
+        {
+          "name": "initial_restricted",
+          "type": {
+            "vec": "pubkey"
+          }
+        }
+      ]
+    },
+    {
+      "name": "list_exit",
+      "docs": [
+        "List one side of a position for transfer at the oracle mark. `min_proceeds` (0 = any)",
+        "protects the seller. The listing never moves funds by itself."
+      ],
+      "discriminator": [
+        188,
+        63,
+        244,
+        76,
+        159,
+        185,
+        154,
+        48
+      ],
+      "accounts": [
+        {
+          "name": "seller",
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "position"
+        },
+        {
+          "name": "listing",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  101,
+                  120,
+                  105,
+                  116
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "position"
+              },
+              {
+                "kind": "arg",
+                "path": "side"
+              }
+            ]
+          }
+        },
+        {
+          "name": "system_program",
+          "address": "11111111111111111111111111111111"
+        }
+      ],
+      "args": [
+        {
+          "name": "side",
+          "type": {
+            "defined": {
+              "name": "Side"
+            }
+          }
+        },
+        {
+          "name": "min_proceeds",
+          "type": "u64"
         }
       ]
     },
@@ -586,6 +814,53 @@
       "args": []
     },
     {
+      "name": "set_market_creator",
+      "discriminator": [
+        39,
+        2,
+        150,
+        132,
+        27,
+        188,
+        72,
+        48
+      ],
+      "accounts": [
+        {
+          "name": "admin",
+          "signer": true,
+          "relations": [
+            "config"
+          ]
+        },
+        {
+          "name": "config",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  111,
+                  110,
+                  102,
+                  105,
+                  103
+                ]
+              }
+            ]
+          }
+        }
+      ],
+      "args": [
+        {
+          "name": "market_creator",
+          "type": "pubkey"
+        }
+      ]
+    },
+    {
       "name": "set_paused",
       "discriminator": [
         91,
@@ -754,6 +1029,263 @@
       "args": []
     },
     {
+      "name": "split_position",
+      "docs": [
+        "Split `amount` per side off a position into a new position with identical terms and",
+        "owners (either owner may call). Economically neutral up to 1 micro-unit of rounding;",
+        "enables partial exits (split, then list the new part). Ledger totals are unchanged."
+      ],
+      "discriminator": [
+        172,
+        241,
+        221,
+        138,
+        161,
+        29,
+        253,
+        42
+      ],
+      "accounts": [
+        {
+          "name": "caller",
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "market",
+          "writable": true,
+          "relations": [
+            "position",
+            "long_user",
+            "short_user"
+          ]
+        },
+        {
+          "name": "position",
+          "writable": true
+        },
+        {
+          "name": "new_position",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  112,
+                  111,
+                  115,
+                  105,
+                  116,
+                  105,
+                  111,
+                  110
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "market"
+              },
+              {
+                "kind": "account",
+                "path": "market.position_count",
+                "account": "Market"
+              }
+            ]
+          }
+        },
+        {
+          "name": "long_user",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  117,
+                  115,
+                  101,
+                  114
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "market"
+              },
+              {
+                "kind": "account",
+                "path": "position.long_owner",
+                "account": "Position"
+              }
+            ]
+          }
+        },
+        {
+          "name": "short_user",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  117,
+                  115,
+                  101,
+                  114
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "market"
+              },
+              {
+                "kind": "account",
+                "path": "position.short_owner",
+                "account": "Position"
+              }
+            ]
+          }
+        },
+        {
+          "name": "system_program",
+          "address": "11111111111111111111111111111111"
+        }
+      ],
+      "args": [
+        {
+          "name": "amount",
+          "type": "u64"
+        }
+      ]
+    },
+    {
+      "name": "take_exit",
+      "docs": [
+        "Buyer takes over a listed side, paying the side's current equity E (at a fresh,",
+        "unpaused oracle price) to the seller. The pair's escrow and the counterparty's",
+        "terms are untouched: buyer.free -= E; buyer.locked += C; seller.locked -= C; seller.free += E."
+      ],
+      "discriminator": [
+        182,
+        232,
+        208,
+        186,
+        94,
+        186,
+        248,
+        253
+      ],
+      "accounts": [
+        {
+          "name": "buyer",
+          "signer": true
+        },
+        {
+          "name": "market",
+          "relations": [
+            "position",
+            "listing",
+            "seller_user",
+            "buyer_user"
+          ]
+        },
+        {
+          "name": "position",
+          "writable": true,
+          "relations": [
+            "listing"
+          ]
+        },
+        {
+          "name": "listing",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  101,
+                  120,
+                  105,
+                  116
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "position"
+              },
+              {
+                "kind": "account",
+                "path": "listing.side",
+                "account": "ExitListing"
+              }
+            ]
+          }
+        },
+        {
+          "name": "seller_wallet",
+          "writable": true
+        },
+        {
+          "name": "seller_user",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  117,
+                  115,
+                  101,
+                  114
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "market"
+              },
+              {
+                "kind": "account",
+                "path": "listing.seller",
+                "account": "ExitListing"
+              }
+            ]
+          }
+        },
+        {
+          "name": "buyer_user",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  117,
+                  115,
+                  101,
+                  114
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "market"
+              },
+              {
+                "kind": "account",
+                "path": "buyer"
+              }
+            ]
+          }
+        }
+      ],
+      "args": [
+        {
+          "name": "max_cost",
+          "type": "u64"
+        }
+      ]
+    },
+    {
       "name": "update_market_params",
       "discriminator": [
         70,
@@ -794,7 +1326,9 @@
       "docs": [
         "Trusted, disclosed price updater. A jump larger than `max_price_move_bps`",
         "is recorded but pauses the market (no new exposure, no ordinary settlement)",
-        "until the authority reviews it."
+        "until the authority reviews it.",
+        "`conf_bps`: max divergence among the aggregated pools; `sources`: independent pools used.",
+        "Both are recorded for transparency (they come from the same trusted keeper)."
       ],
       "discriminator": [
         61,
@@ -823,6 +1357,14 @@
         {
           "name": "price",
           "type": "u64"
+        },
+        {
+          "name": "conf_bps",
+          "type": "u16"
+        },
+        {
+          "name": "sources",
+          "type": "u8"
         }
       ]
     },
@@ -903,6 +1445,32 @@
   ],
   "accounts": [
     {
+      "name": "Config",
+      "discriminator": [
+        155,
+        12,
+        170,
+        224,
+        30,
+        250,
+        204,
+        130
+      ]
+    },
+    {
+      "name": "ExitListing",
+      "discriminator": [
+        101,
+        25,
+        102,
+        10,
+        104,
+        130,
+        134,
+        56
+      ]
+    },
+    {
       "name": "Market",
       "discriminator": [
         219,
@@ -956,6 +1524,45 @@
     }
   ],
   "events": [
+    {
+      "name": "ExitListed",
+      "discriminator": [
+        232,
+        47,
+        139,
+        180,
+        144,
+        27,
+        94,
+        39
+      ]
+    },
+    {
+      "name": "ExitTaken",
+      "discriminator": [
+        145,
+        41,
+        213,
+        218,
+        37,
+        255,
+        194,
+        121
+      ]
+    },
+    {
+      "name": "LockCommitted",
+      "discriminator": [
+        171,
+        182,
+        146,
+        140,
+        167,
+        194,
+        136,
+        35
+      ]
+    },
     {
       "name": "MarketCreated",
       "discriminator": [
@@ -1032,6 +1639,19 @@
         116,
         252,
         221
+      ]
+    },
+    {
+      "name": "PositionSplit",
+      "discriminator": [
+        5,
+        144,
+        121,
+        43,
+        146,
+        210,
+        116,
+        5
       ]
     },
     {
@@ -1143,9 +1763,211 @@
       "code": 6018,
       "name": "AccountingViolation",
       "msg": "Accounting invariant violated"
+    },
+    {
+      "code": 6019,
+      "name": "NotSideOwner",
+      "msg": "Signer does not hold that side of the position"
+    },
+    {
+      "code": 6020,
+      "name": "LockActive",
+      "msg": "Long is under a voluntary commitment lock"
+    },
+    {
+      "code": 6021,
+      "name": "EquityTooLow",
+      "msg": "Side equity below the transfer minimum (25% of collateral)"
+    },
+    {
+      "code": 6022,
+      "name": "ProceedsBelowMinimum",
+      "msg": "Exit proceeds below the seller's minimum"
+    },
+    {
+      "code": 6023,
+      "name": "CostAboveMaximum",
+      "msg": "Exit cost above the buyer's maximum"
+    },
+    {
+      "code": 6024,
+      "name": "InvalidLock",
+      "msg": "Invalid lock time"
     }
   ],
   "types": [
+    {
+      "name": "Config",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "admin",
+            "type": "pubkey"
+          },
+          {
+            "name": "market_creator",
+            "type": "pubkey"
+          },
+          {
+            "name": "collateral_mint",
+            "type": "pubkey"
+          },
+          {
+            "name": "bump",
+            "type": "u8"
+          }
+        ]
+      }
+    },
+    {
+      "name": "ExitListed",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "market",
+            "type": "pubkey"
+          },
+          {
+            "name": "position",
+            "type": "pubkey"
+          },
+          {
+            "name": "side",
+            "type": {
+              "defined": {
+                "name": "Side"
+              }
+            }
+          },
+          {
+            "name": "seller",
+            "type": "pubkey"
+          },
+          {
+            "name": "min_proceeds",
+            "type": "u64"
+          }
+        ]
+      }
+    },
+    {
+      "name": "ExitListing",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "market",
+            "type": "pubkey"
+          },
+          {
+            "name": "position",
+            "type": "pubkey"
+          },
+          {
+            "name": "side",
+            "type": {
+              "defined": {
+                "name": "Side"
+              }
+            }
+          },
+          {
+            "name": "seller",
+            "type": "pubkey"
+          },
+          {
+            "name": "min_proceeds",
+            "type": "u64"
+          },
+          {
+            "name": "created_ts",
+            "type": "i64"
+          },
+          {
+            "name": "bump",
+            "type": "u8"
+          }
+        ]
+      }
+    },
+    {
+      "name": "ExitTaken",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "market",
+            "type": "pubkey"
+          },
+          {
+            "name": "position",
+            "type": "pubkey"
+          },
+          {
+            "name": "side",
+            "type": {
+              "defined": {
+                "name": "Side"
+              }
+            }
+          },
+          {
+            "name": "seller",
+            "type": "pubkey"
+          },
+          {
+            "name": "buyer",
+            "type": "pubkey"
+          },
+          {
+            "name": "price",
+            "type": "u64"
+          },
+          {
+            "name": "proceeds",
+            "type": "u64"
+          },
+          {
+            "name": "collateral",
+            "type": "u64"
+          },
+          {
+            "name": "ts",
+            "type": "i64"
+          }
+        ]
+      }
+    },
+    {
+      "name": "LockCommitted",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "market",
+            "type": "pubkey"
+          },
+          {
+            "name": "position",
+            "type": "pubkey"
+          },
+          {
+            "name": "owner",
+            "type": "pubkey"
+          },
+          {
+            "name": "collateral",
+            "type": "u64"
+          },
+          {
+            "name": "until",
+            "type": "i64"
+          }
+        ]
+      }
+    },
     {
       "name": "Market",
       "type": {
@@ -1247,6 +2069,26 @@
           {
             "name": "vault_bump",
             "type": "u8"
+          },
+          {
+            "name": "pause_reason",
+            "type": "u8"
+          },
+          {
+            "name": "last_conf_bps",
+            "type": "u16"
+          },
+          {
+            "name": "last_sources",
+            "type": "u8"
+          },
+          {
+            "name": "matched_volume",
+            "type": "u64"
+          },
+          {
+            "name": "created_by",
+            "type": "pubkey"
           }
         ]
       }
@@ -1461,6 +2303,10 @@
             "type": "pubkey"
           },
           {
+            "name": "lock_until",
+            "type": "i64"
+          },
+          {
             "name": "bump",
             "type": "u8"
           }
@@ -1499,6 +2345,10 @@
           {
             "name": "entry_price",
             "type": "u64"
+          },
+          {
+            "name": "ts",
+            "type": "i64"
           }
         ]
       }
@@ -1536,6 +2386,30 @@
       }
     },
     {
+      "name": "PositionSplit",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "market",
+            "type": "pubkey"
+          },
+          {
+            "name": "position",
+            "type": "pubkey"
+          },
+          {
+            "name": "new_position",
+            "type": "pubkey"
+          },
+          {
+            "name": "amount",
+            "type": "u64"
+          }
+        ]
+      }
+    },
+    {
       "name": "PriceUpdated",
       "type": {
         "kind": "struct",
@@ -1551,6 +2425,14 @@
           {
             "name": "ts",
             "type": "i64"
+          },
+          {
+            "name": "conf_bps",
+            "type": "u16"
+          },
+          {
+            "name": "sources",
+            "type": "u8"
           }
         ]
       }

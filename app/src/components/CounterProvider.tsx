@@ -2,8 +2,7 @@
 import { createContext, ReactNode, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import * as anchor from "@anchor-lang/core";
 import { useConnection, useWallet } from "@solana/wallet-adapter-react";
-import { PublicKey, LAMPORTS_PER_SOL } from "@solana/web3.js";
-import { getAssociatedTokenAddressSync } from "@solana/spl-token";
+import { PublicKey, Transaction, TransactionInstruction } from "@solana/web3.js";
 import idl from "../idl/longtail.json";
 import type { Longtail } from "../idl/longtail";
 import { pdas, fmtErr, USDC, USDC_MINT_STR, PROGRAM_ID } from "../lib/client";
@@ -15,8 +14,8 @@ export type Activity = { ts: number; label: string; sigs: string[]; ok: boolean;
 
 type Ctxt = {
   program: anchor.Program<Longtail>; P: ReturnType<typeof pdas>; owner: PublicKey | null; usdcMint: PublicKey | null;
-  markets: Acc[]; orders: Acc[]; loaded: boolean; loadError: string | null;
-  bal: { sol: number; usdc: number } | null; now: number; reload: () => Promise<void>;
+  markets: Acc[]; orders: Acc[]; positions: Acc[]; users: Acc[]; listings: Acc[]; listingPos: Map<string, any>; cfg: { createMarketEnabled: boolean; maxAutoMarkets: number }; loaded: boolean; loadError: string | null;
+  bal: { sol: number; usdc: number } | null; now: number; reload: (fresh?: boolean) => Promise<void>;
   toast: Toast | null; dismissToast: () => void; busy: boolean; activity: Activity[];
   /** Runs an action with toast lifecycle; f receives a tx context (owner required). */
   run: (label: string, market: PublicKey | null, f: (c: Ctx) => Promise<string | string[]>, needsWallet?: boolean) => Promise<boolean>;
@@ -41,6 +40,9 @@ export default function CounterProvider({ children }: { children: ReactNode }) {
 
   const [markets, setMarkets] = useState<Acc[]>([]);
   const [orders, setOrders] = useState<Acc[]>([]);
+  const [listings, setListings] = useState<Acc[]>([]);
+  const [listingPos, setListingPos] = useState<Map<string, any>>(new Map());
+  const [cfg, setCfg] = useState({ createMarketEnabled: false, maxAutoMarkets: 25 });
   const [loaded, setLoaded] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [bal, setBal] = useState<{ sol: number; usdc: number } | null>(null);
@@ -50,46 +52,79 @@ export default function CounterProvider({ children }: { children: ReactNode }) {
   const [activity, setActivity] = useState<Activity[]>([]);
   const tid = useRef(0);
 
-  const reload = useCallback(async () => {
+  const [positions, setPositions] = useState<Acc[]>([]);
+  const [users, setUsers] = useState<Acc[]>([]);
+  const inflight = useRef(false);
+  const dec = useCallback((name: string, rows: { pubkey: string; data: string }[] = []) =>
+    rows.map((r) => { try { return { publicKey: new PublicKey(r.pubkey), account: (program.coder.accounts as any).decode(name, Buffer.from(r.data, "base64")) }; } catch { return null; } }).filter(Boolean) as Acc[], [program]);
+
+  /** One shared read path: /api/chain (server-cached). fresh=true bypasses the server cache (honored at most once per 2s). */
+  const reload = useCallback(async (fresh = false) => {
     setNow(Math.floor(Date.now() / 1000));
+    if (inflight.current && !fresh) return;
+    inflight.current = true;
     try {
-      const ms = (await program.account.market.all()).filter((m) => !usdcMint || m.account.collateralMint.equals(usdcMint));
-      const set = new Set(ms.map((m) => m.publicKey.toBase58()));
-      const os = (await program.account.order.all()).filter((o) => set.has(o.account.market.toBase58()) && !o.account.remaining.isZero());
-      setMarkets(ms as any); setOrders(os as any); setLoadError(null);
+      const q = new URLSearchParams(); if (owner) q.set("owner", owner.toBase58()); if (fresh) q.set("fresh", "1");
+      const r = await fetch(`/api/chain?${q}`); const j = await r.json();
+      if (!r.ok) throw new Error(j.error || r.statusText);
+      const ms = dec("market", j.markets), os = dec("order", j.orders), ls = dec("exitListing", j.listings), ps = dec("position", j.positions);
+      const pm = new Map(ps.map((p) => [p.publicKey.toBase58(), p.account]));
+      const lp = new Map<string, any>();
+      ls.forEach((l) => { const p = pm.get(l.account.position.toBase58()); if (p) lp.set(l.account.position.toBase58(), p); });
+      setMarkets(ms); setOrders(os); setListings(ls); setListingPos(lp); setPositions(ps); setLoadError(null);
+      setUsers(owner ? dec("userAccount", j.users) : []);
+      setBal(owner && j.bal ? j.bal : null);
     } catch (e) { setLoadError(fmtErr(e)); }
+    inflight.current = false;
     setLoaded(true);
-    if (owner && usdcMint) {
-      try {
-        const sol = (await connection.getBalance(owner)) / LAMPORTS_PER_SOL;
-        let usdc = 0;
-        try { usdc = Number((await connection.getTokenAccountBalance(getAssociatedTokenAddressSync(usdcMint, owner))).value.amount) / USDC; } catch {}
-        setBal({ sol, usdc });
-      } catch {}
-    } else setBal(null);
-  }, [program, usdcMint, owner, connection]);
+  }, [owner, dec]);
 
   useEffect(() => { reload(); }, [reload]);
   useEffect(() => { const t = setInterval(() => setNow(Math.floor(Date.now() / 1000)), 5000); return () => clearInterval(t); }, []);
-  useEffect(() => { const t = setInterval(reload, 30000); return () => clearInterval(t); }, [reload]);
+  // poll /api/chain every 10s, paused while the tab is hidden
+  useEffect(() => {
+    const tick = () => { if (document.visibilityState === "visible") reload(); };
+    const t = setInterval(tick, 10000);
+    document.addEventListener("visibilitychange", tick);
+    return () => { clearInterval(t); document.removeEventListener("visibilitychange", tick); };
+  }, [reload]);
+  useEffect(() => { fetch("/api/config").then((r) => r.json()).then((j) => setCfg({ createMarketEnabled: !!j.createMarketEnabled, maxAutoMarkets: j.maxAutoMarkets ?? 25 })).catch(() => {}); }, []);
 
   const run: Ctxt["run"] = async (label, market, f, needsWallet = true) => {
     const id = ++tid.current;
+    const sigsSoFar: string[] = [];
     setBusy(true);
     setToast({ id, label, state: "wallet", sigs: [] });
+    const send = async (ixs: TransactionInstruction[]) => {
+      if (!owner) throw new Error("Connect a wallet first.");
+      const tx = new Transaction().add(...ixs);
+      tx.feePayer = owner;
+      const bh = await connection.getLatestBlockhash("confirmed");
+      tx.recentBlockhash = bh.blockhash;
+      const sig = await wallet.sendTransaction(tx, connection);
+      sigsSoFar.push(sig);
+      setToast({ id, label, state: "submitted", sigs: [...sigsSoFar] });
+      const r = await connection.confirmTransaction({ signature: sig, blockhash: bh.blockhash, lastValidBlockHeight: bh.lastValidBlockHeight }, "confirmed");
+      if (r.value.err) {
+        let detail = JSON.stringify(r.value.err);
+        try { const t = await connection.getTransaction(sig, { maxSupportedTransactionVersion: 0, commitment: "confirmed" }); const l = t?.meta?.logMessages?.find((x) => x.includes("Error Code:")); if (l) detail = l; } catch {}
+        throw new Error(detail);
+      }
+      return sig;
+    };
     try {
       if (needsWallet && (!owner || !usdcMint)) throw new Error("Connect a wallet first.");
-      const r = await f({ program, P, owner: owner ?? PublicKey.default, usdcMint: usdcMint ?? PublicKey.default });
+      const r = await f({ program, P, owner: owner ?? PublicKey.default, usdcMint: usdcMint ?? PublicKey.default, send });
       const sigs = Array.isArray(r) ? r : [r];
       setToast({ id, label, state: "confirmed", sigs });
       setActivity((a) => [{ ts: Date.now(), label, sigs, ok: true, market: market?.toBase58() }, ...a]);
-      await reload();
+      await reload(true);
       setBusy(false);
       return true;
     } catch (e) {
       const error = mapError(fmtErr(e));
-      setToast({ id, label, state: "failed", sigs: [], error });
-      setActivity((a) => [{ ts: Date.now(), label, sigs: [], ok: false, market: market?.toBase58(), error }, ...a]);
+      setToast({ id, label, state: "failed", sigs: sigsSoFar, error });
+      setActivity((a) => [{ ts: Date.now(), label, sigs: sigsSoFar, ok: false, market: market?.toBase58(), error }, ...a]);
       setBusy(false);
       return false;
     }
@@ -101,7 +136,7 @@ export default function CounterProvider({ children }: { children: ReactNode }) {
     return j;
   };
   return (
-    <C.Provider value={{ program, P, owner, usdcMint, markets, orders, loaded, loadError, bal, now, reload, toast, dismissToast: () => setToast(null), busy, activity, run, post }}>
+    <C.Provider value={{ program, P, owner, usdcMint, markets, orders, positions, users, listings, listingPos, cfg, loaded, loadError, bal, now, reload, toast, dismissToast: () => setToast(null), busy, activity, run, post }}>
       {children}
     </C.Provider>
   );

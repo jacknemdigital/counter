@@ -1,93 +1,91 @@
 "use client";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
+import { PublicKey } from "@solana/web3.js";
 import { WalletMultiButton } from "@solana/wallet-adapter-react-ui";
-import { useCounter, Acc } from "../../components/CounterProvider";
+import { useCounter } from "../../components/CounterProvider";
+import PositionsTable, { viewOf } from "../../components/Positions";
 import { txs } from "../../lib/tx";
-import { fromPrice, payouts, USDC } from "../../lib/client";
-import { fmtAmt, fmtPrice, short } from "../../lib/format";
-
-const tu = (n: any) => Number(n.toString()) / USDC;
+import { fromPrice, explorerTx } from "../../lib/client";
+import { fmtAmt, fmtPrice, short, ago } from "../../lib/format";
+import { Acc, tu } from "../../lib/market";
+import { useRowsFor } from "../../lib/hooks";
 
 export default function Portfolio() {
-  const { owner, program, markets, run, busy, loaded } = useCounter();
-  const [users, setUsers] = useState<Acc[]>([]);
-  const [pos, setPos] = useState<Acc[]>([]);
-  const [ords, setOrds] = useState<Acc[]>([]);
+  const { owner, markets, listings, orders, positions: allPos, users, run, busy, loaded, now } = useCounter();
+  const [hist, setHist] = useState<any>(null);
+  const [histErr, setHistErr] = useState<string | null>(null);
+  const mRows = useRowsFor(markets.map((m) => m.account.tokenMint.toBase58()));
   const [amts, setAmts] = useState<Record<string, string>>({});
-  const [state, setState] = useState<"idle" | "loading" | "err">("idle");
-  const [err, setErr] = useState("");
+  const state = "idle" as "idle" | "loading" | "err"; const err = ""; const load = () => {};
+  const pos = useMemo(() => !owner ? [] : allPos.filter((p) => p.account.longOwner.equals(owner) || p.account.shortOwner.equals(owner)), [allPos, owner]);
+  const ords = useMemo(() => !owner ? [] : orders.filter((o) => o.account.owner.equals(owner)), [orders, owner]);
 
-  const load = useCallback(async () => {
+  useEffect(() => {
     if (!owner) return;
-    setState("loading");
-    const o = owner.toBase58();
-    try {
-      const [u, pl, ps, od] = await Promise.all([
-        program.account.userAccount.all([{ memcmp: { offset: 8, bytes: o } }]),
-        program.account.position.all([{ memcmp: { offset: 48, bytes: o } }]),
-        program.account.position.all([{ memcmp: { offset: 80, bytes: o } }]),
-        program.account.order.all([{ memcmp: { offset: 40, bytes: o } }]),
-      ]);
-      const seen = new Set<string>();
-      setUsers(u as any); setPos([...pl, ...ps].filter((p) => !seen.has(p.publicKey.toBase58()) && seen.add(p.publicKey.toBase58())) as any);
-      setOrds(od.filter((x) => !x.account.remaining.isZero()) as any); setState("idle");
-    } catch (e: any) { setErr(e.message); setState("err"); }
-  }, [owner, program]);
-  useEffect(() => { load(); }, [load, markets]);
+    let dead = false;
+    fetch(`/api/activity?owner=${owner.toBase58()}&limit=60`).then(async (r) => { const j = await r.json(); if (!r.ok) throw new Error(j.error); if (!dead) { setHist(j); setHistErr(null); } }).catch((e) => !dead && setHistErr(e.message));
+    return () => { dead = true; };
+  }, [owner, markets.length]);
 
   const mkOf = useMemo(() => new Map(markets.map((m) => [m.publicKey.toBase58(), m])), [markets]);
-  const sym = (pk: string) => { const m = mkOf.get(pk); return m ? short(m.account.tokenMint.toBase58()) : short(pk); };
+  const symOf = (pk: PublicKey) => { const m = mkOf.get(pk.toBase58()); const mt = m?.account.tokenMint.toBase58(); return (mt && mRows.get(mt)?.symbol) || (mt ? short(mt) : short(pk.toBase58())); };
   const known = (a: Acc) => mkOf.has(a.account.market.toBase58());
-  const U = users.filter(known), PS = pos.filter(known), OS = ords.filter(known);
+  const U = users.filter(known), OS = ords.filter(known);
+  const PV = useMemo(() => pos.map((p) => viewOf(p, owner, mkOf, listings, now)).filter(Boolean) as NonNullable<ReturnType<typeof viewOf>>[], [pos, owner, mkOf, listings, now]);
+  const myListings = listings.filter((l) => owner && l.account.seller.equals(owner));
 
   const free = U.reduce((s, u) => s + tu(u.account.free), 0), locked = U.reduce((s, u) => s + tu(u.account.locked), 0);
-  const est = (p: Acc) => { const m = mkOf.get(p.account.market.toBase58())?.account; return m && m.price.gtn(0) ? payouts(BigInt(p.account.collateralPerSide.toString()), BigInt(p.account.entryPrice.toString()), BigInt(m.price.toString()), BigInt(p.account.leverageBps)) : null; };
-  const pnl = (p: Acc) => { const e = est(p); if (!e) return null; const isLong = p.account.longOwner.equals(owner!); return Number(isLong ? e[0] : e[1]) / USDC - tu(p.account.collateralPerSide); };
-  const totalPnl = PS.reduce((s, p) => s + (pnl(p) ?? 0), 0);
+  const posEquity = PV.reduce((s, v) => s + (v.eq ?? 0), 0);
+  const totalPnl = PV.reduce((s, v) => s + (v.eq == null ? 0 : v.eq - v.cps), 0);
 
   if (!owner) return <div className="panel"><div className="empty" style={{ padding: 48 }}><div style={{ marginBottom: 12 }}>Connect a wallet to see your balances, positions and orders.</div><WalletMultiButton /></div></div>;
 
   const Stat = ({ l, v, cls = "" }: { l: string; v: string; cls?: string }) => <div className="stat"><span className="l">{l}</span><span className={`v num ${cls}`}>{v}</span></div>;
+  const me = owner.toBase58();
+  const items = hist ? [
+    ...hist.settlements.map((e: any) => ({ t: e.blockTime, type: "Settled", side: e.mySide, amt: tu(e.mySide === "long" ? e.longPayout : e.shortPayout), note: "payout at " + fmtPrice(fromPrice(BigInt(e.price))), sig: e.sig, market: e.market })),
+    ...hist.trades.filter((e: any) => e.kind === "exit").map((e: any) => ({ t: e.blockTime, type: e.seller === me ? "Sold side" : "Bought side", side: e.side, amt: tu(e.proceeds), note: (e.seller === me ? "proceeds" : "paid") + " at mark " + fmtPrice(fromPrice(BigInt(e.price))), sig: e.sig, market: e.market })),
+    ...hist.trades.filter((e: any) => e.kind === "open").map((e: any) => ({ t: e.blockTime, type: "Opened", side: e.longOwner === me ? "long" : "short", amt: tu(e.collateralPerSide), note: "collateral at entry " + fmtPrice(fromPrice(BigInt(e.entryPrice))), sig: e.sig, market: e.market })),
+  ].sort((a: any, b: any) => b.t - a.t) : [];
+
   return (
     <div className="stack">
       <div className="row"><h1>Portfolio</h1><span className="muted">test-USDC, Solana devnet</span></div>
       {state === "err" && <div className="notice err">Could not load portfolio: {err} <button className="btn sm" onClick={load}>Retry</button></div>}
-      <div className="panel summary">
-        <Stat l="Total collateral" v={fmtAmt(free + locked)} /><Stat l="Available" v={fmtAmt(free)} /><Stat l="Locked" v={fmtAmt(locked)} />
-        <Stat l="Open positions" v={String(PS.length)} /><Stat l="Open orders" v={String(OS.length)} />
-        <Stat l="Est. unrealized P&L" v={(totalPnl >= 0 ? "+" : "") + fmtAmt(totalPnl)} cls={totalPnl >= 0 ? "long" : "short"} />
+      <div className="panel summary" style={{ gridTemplateColumns: "repeat(4, minmax(0,1fr))" }}>
+        <Stat l="Free collateral" v={fmtAmt(free)} /><Stat l="Position equity" v={fmtAmt(posEquity)} /><Stat l="Total equity" v={fmtAmt(free + posEquity)} />
+        <Stat l="Locked (escrow)" v={fmtAmt(locked)} />
+        <Stat l="Open positions" v={String(PV.length)} /><Stat l="Open orders" v={String(OS.length)} /><Stat l="Listings" v={String(myListings.length)} />
+        <Stat l="Unrealized P&L" v={(totalPnl >= 0 ? "+" : "") + fmtAmt(totalPnl)} cls={totalPnl >= 0 ? "long" : "short"} />
       </div>
+      <div className="muted small">Position equity is the value of the sides you hold at current reference prices. &quot;Locked&quot; is escrow attribution inside the program, not equity. Total equity = free + position equity. Unrealized P&amp;L = equity minus original collateral (excludes any price paid for a bought side). test-USDC has no value.</div>
 
       <div className="panel"><div className="panel-h">Balances by market</div>
-        <table className="t compact"><thead><tr><th>Market</th><th className="right">Free</th><th className="right">Locked</th><th>Deposit / withdraw (test-USDC)</th></tr></thead><tbody>
+        <table className="t compact"><thead><tr><th>Market</th><th className="right">Free</th><th className="right">Locked (escrow)</th><th>Deposit / withdraw (test-USDC)</th></tr></thead><tbody>
           {markets.map((m) => { const k = m.publicKey.toBase58(); const u = U.find((x) => x.account.market.equals(m.publicKey)); const a = amts[k] ?? "";
-            return <tr key={k}><td><Link href={`/trade/${m.account.tokenMint.toBase58()}`}>{short(m.account.tokenMint.toBase58())}</Link></td>
+            return <tr key={k}><td><Link href={`/trade/${m.account.tokenMint.toBase58()}`}>{symOf(m.publicKey)}</Link></td>
               <td className="right num">{u ? fmtAmt(tu(u.account.free), 6) : "0"}</td><td className="right num">{u ? fmtAmt(tu(u.account.locked), 6) : "0"}</td>
               <td><div className="row"><input style={{ width: 100, height: 24 }} value={a} placeholder="amount" onChange={(e) => setAmts({ ...amts, [k]: e.target.value })} />
                 <button className="btn sm" disabled={busy || !(Number(a) > 0)} onClick={() => run("Deposit", m.publicKey, (x) => txs.deposit(x, m.publicKey, Number(a)))}>Deposit</button>
                 <button className="btn sm" disabled={busy || !(Number(a) > 0)} onClick={() => run("Withdraw", m.publicKey, (x) => txs.withdraw(x, m.publicKey, Number(a)))}>Withdraw</button></div></td></tr>; })}
-          {loaded && !markets.length && <tr><td colSpan={4}><div className="empty">No active markets.</div></td></tr>}</tbody></table></div>
+          {loaded && !markets.length && <tr><td colSpan={4}><div className="empty">No deployed markets.</div></td></tr>}</tbody></table></div>
 
-      <div className="panel"><div className="panel-h">Positions</div>
-        <table className="t compact"><thead><tr><th>Market</th><th>Side</th><th className="right">Collateral / side</th><th className="right">Entry</th><th className="right">Reference</th><th className="right">Est. P&amp;L</th><th></th></tr></thead><tbody>
-          {PS.map((p) => { const mk = mkOf.get(p.account.market.toBase58())!; const isLong = p.account.longOwner.equals(owner); const v = pnl(p);
-            return <tr key={p.publicKey.toBase58()}><td>{sym(p.account.market.toBase58())} <span className="muted">#{p.account.id.toString()}</span></td>
-              <td className={isLong ? "long" : "short"}>{isLong ? "Long" : "Short"}</td><td className="right num">{fmtAmt(tu(p.account.collateralPerSide))}</td>
-              <td className="right num">{fmtPrice(fromPrice(p.account.entryPrice))}</td><td className="right num">{fmtPrice(fromPrice(mk.account.price))}</td>
-              <td className={`right num ${v == null ? "" : v >= 0 ? "long" : "short"}`}>{v == null ? "—" : (v >= 0 ? "+" : "") + fmtAmt(v)}</td>
-              <td className="right"><span className="tip r" data-tip="Settling closes both sides of the matched pair at the current reference price."><button className="btn sm" disabled={busy} onClick={() => run("Settle", p.account.market, (x) => txs.settle(x, p.account.market, p as any))}>Settle</button></span></td></tr>; })}
-          {!PS.length && <tr><td colSpan={7}><div className="empty">{state === "loading" ? "Loading…" : "No open positions."}</div></td></tr>}</tbody></table></div>
+      <div className="panel"><div className="panel-h">Positions</div><div style={{ overflow: "auto" }}><PositionsTable rows={PV} showMarket symOf={symOf} /></div></div>
 
       <div className="panel"><div className="panel-h">Open orders</div>
         <table className="t compact"><thead><tr><th>Market</th><th>Side</th><th className="right">Remaining</th><th className="right">Limit</th><th></th></tr></thead><tbody>
-          {OS.map((o) => <tr key={o.publicKey.toBase58()}><td>{sym(o.account.market.toBase58())}</td><td className={"long" in o.account.side ? "long" : "short"}>{"long" in o.account.side ? "Long" : "Short"}</td>
+          {OS.map((o) => <tr key={o.publicKey.toBase58()}><td>{symOf(o.account.market)}</td><td className={"long" in o.account.side ? "long" : "short"}>{"long" in o.account.side ? "Long" : "Short"}</td>
             <td className="right num">{fmtAmt(tu(o.account.remaining), 6)}</td><td className="right num">{o.account.limitPrice.isZero() ? "Any" : fmtPrice(fromPrice(o.account.limitPrice))}</td>
             <td className="right"><button className="btn sm" disabled={busy} onClick={() => run("Cancel order", o.account.market, (x) => txs.cancelOrder(x, o.account.market, o.publicKey))}>Cancel</button></td></tr>)}
           {!OS.length && <tr><td colSpan={5}><div className="empty">{state === "loading" ? "Loading…" : "No open orders."}</div></td></tr>}</tbody></table></div>
 
-      <div className="panel"><div className="panel-h">Settlement history</div>
-        <div className="empty">Settlement history isn't indexed in this version — see transactions on <a href={`https://explorer.solana.com/address/${owner.toBase58()}?cluster=devnet`} target="_blank" rel="noreferrer">Solana Explorer</a>.</div></div>
+      <div className="panel"><div className="panel-h">History (recent on-chain activity)</div>
+        {histErr ? <div className="notice err" style={{ margin: 12 }}>Could not load history: {histErr}</div> : !hist ? <div className="empty">Loading history…</div> :
+          <table className="t compact"><thead><tr><th>Time</th><th>Market</th><th>Event</th><th>Side</th><th className="right">test-USDC</th><th>Detail</th><th>Tx</th></tr></thead><tbody>
+            {items.map((i: any, k: number) => <tr key={k}><td className="muted">{ago(i.t, now)}</td><td>{symOf(new PublicKey(i.market))}</td><td>{i.type}</td><td className={i.side}>{i.side === "long" ? "Long" : "Short"}</td><td className="right num">{fmtAmt(i.amt)}</td><td className="muted">{i.note}</td><td><a href={explorerTx(i.sig)} target="_blank" rel="noreferrer" className="mono">{i.sig.slice(0, 8)}…</a></td></tr>)}
+            {!items.length && <tr><td colSpan={7}><div className="empty">No settlements, exits or fills found in recent transactions.</div></td></tr>}</tbody></table>}
+        <div className="muted small" style={{ padding: "6px 12px" }}>Amounts are what the events report (payouts, proceeds, collateral). Net realized P&amp;L is not computed. Full history on <a href={`https://explorer.solana.com/address/${me}?cluster=devnet`} target="_blank" rel="noreferrer">Solana Explorer</a>.</div></div>
     </div>
   );
 }

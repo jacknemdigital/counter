@@ -1,35 +1,68 @@
-// Transaction builders (instruction/account wiring unchanged from the original App.tsx) + error mapping.
+// Transaction builders (instructions sent via the wallet with sendTransaction) + error mapping.
 import * as anchor from "@anchor-lang/core";
-import { PublicKey } from "@solana/web3.js";
+import { PublicKey, TransactionInstruction } from "@solana/web3.js";
 import { getAssociatedTokenAddressSync } from "@solana/spl-token";
 import type { Longtail } from "../idl/longtail";
 import { pdas, toPrice, USDC } from "./client";
 
 const BN = anchor.BN;
-export type Ctx = { program: anchor.Program<Longtail>; P: ReturnType<typeof pdas>; owner: PublicKey; usdcMint: PublicKey };
+export type Ctx = {
+  program: anchor.Program<Longtail>; P: ReturnType<typeof pdas>; owner: PublicKey; usdcMint: PublicKey;
+  /** Sign + submit one transaction; resolves after confirmation with its signature. */
+  send: (ixs: TransactionInstruction[]) => Promise<string>;
+};
+type Acc = { publicKey: PublicKey; account: any };
 const amt = (n: number) => new BN(Math.round(n * USDC));
+const sideArg = (s: "long" | "short") => (s === "long" ? { long: {} } : { short: {} });
+export const MAX_FILLS_PER_TX = 3;
 
 export const txs = {
-  deposit: (c: Ctx, market: PublicKey, n: number) =>
-    c.program.methods.deposit(amt(n)).accountsPartial({ owner: c.owner, market, user: c.P.user(market, c.owner), ownerToken: getAssociatedTokenAddressSync(c.usdcMint, c.owner), vault: c.P.vault(market) }).rpc(),
-  withdraw: (c: Ctx, market: PublicKey, n: number) =>
-    c.program.methods.withdraw(amt(n)).accountsPartial({ owner: c.owner, market, user: c.P.user(market, c.owner), ownerToken: getAssociatedTokenAddressSync(c.usdcMint, c.owner), vault: c.P.vault(market) }).rpc(),
-  placeOrder: (c: Ctx, market: PublicKey, side: "long" | "short", coll: number, limitUsd: number | null) => {
+  deposit: async (c: Ctx, market: PublicKey, n: number) =>
+    c.send([await c.program.methods.deposit(amt(n)).accountsPartial({ owner: c.owner, market, user: c.P.user(market, c.owner), ownerToken: getAssociatedTokenAddressSync(c.usdcMint, c.owner), vault: c.P.vault(market) }).instruction()]),
+  withdraw: async (c: Ctx, market: PublicKey, n: number) =>
+    c.send([await c.program.methods.withdraw(amt(n)).accountsPartial({ owner: c.owner, market, user: c.P.user(market, c.owner), ownerToken: getAssociatedTokenAddressSync(c.usdcMint, c.owner), vault: c.P.vault(market) }).instruction()]),
+  placeOrder: async (c: Ctx, market: PublicKey, side: "long" | "short", coll: number, limitUsd: number | null) => {
     const nonce = Date.now();
     const lim = limitUsd != null ? toPrice(limitUsd) : new BN(0);
-    return c.program.methods.placeOrder(new BN(nonce), side === "long" ? { long: {} } : { short: {} }, amt(coll), lim)
-      .accountsPartial({ owner: c.owner, market, user: c.P.user(market, c.owner), order: c.P.order(market, c.owner, nonce) }).rpc();
+    return c.send([await c.program.methods.placeOrder(new BN(nonce), sideArg(side), amt(coll), lim)
+      .accountsPartial({ owner: c.owner, market, user: c.P.user(market, c.owner), order: c.P.order(market, c.owner, nonce) }).instruction()]);
   },
-  cancelOrder: (c: Ctx, market: PublicKey, order: PublicKey) =>
-    c.program.methods.cancelOrder().accountsPartial({ owner: c.owner, market, user: c.P.user(market, c.owner), order }).rpc(),
-  fillOrder: async (c: Ctx, market: PublicKey, ord: { publicKey: PublicKey; account: any }, n: number) => {
-    const m = await c.program.account.market.fetch(market);
-    return c.program.methods.fillOrder(amt(n)).accountsPartial({ taker: c.owner, market, order: ord.publicKey, makerUser: c.P.user(market, ord.account.owner), takerUser: c.P.user(market, c.owner), position: c.P.position(market, m.positionCount) }).rpc();
+  cancelOrder: async (c: Ctx, market: PublicKey, order: PublicKey) =>
+    c.send([await c.program.methods.cancelOrder().accountsPartial({ owner: c.owner, market, user: c.P.user(market, c.owner), order }).instruction()]),
+  /** Fill several resting orders; batches up to 3 fill_order instructions per transaction. Position PDAs use positionCount + i. */
+  fillMany: async (c: Ctx, market: PublicKey, fills: { ord: Acc; amount: number }[], positionCount: number) => {
+    const ixs: TransactionInstruction[] = [];
+    for (let i = 0; i < fills.length; i++) {
+      const { ord, amount } = fills[i];
+      ixs.push(await c.program.methods.fillOrder(amt(amount)).accountsPartial({
+        taker: c.owner, market, order: ord.publicKey, makerUser: c.P.user(market, ord.account.owner), takerUser: c.P.user(market, c.owner), position: c.P.position(market, positionCount + i),
+      }).instruction());
+    }
+    const sigs: string[] = [];
+    for (let i = 0; i < ixs.length; i += MAX_FILLS_PER_TX) sigs.push(await c.send(ixs.slice(i, i + MAX_FILLS_PER_TX)));
+    return sigs;
   },
-  settle: (c: Ctx, market: PublicKey, pos: { publicKey: PublicKey; account: any }) => {
+  settle: async (c: Ctx, market: PublicKey, pos: Acc) => {
     const p = pos.account;
-    return c.program.methods.settlePosition().accountsPartial({ caller: c.owner, market, position: pos.publicKey, longUser: c.P.user(market, p.longOwner), shortUser: c.P.user(market, p.shortOwner), rentReceiver: p.rentPayer }).rpc();
+    return c.send([await c.program.methods.settlePosition().accountsPartial({ caller: c.owner, market, position: pos.publicKey, longUser: c.P.user(market, p.longOwner), shortUser: c.P.user(market, p.shortOwner), rentReceiver: p.rentPayer }).instruction()]);
   },
+  listExit: async (c: Ctx, pos: Acc, side: "long" | "short", minProceeds: number) =>
+    c.send([await c.program.methods.listExit(sideArg(side), amt(minProceeds)).accountsPartial({ seller: c.owner, position: pos.publicKey, listing: c.P.exit(pos.publicKey, side) }).instruction()]),
+  cancelExit: async (c: Ctx, listing: PublicKey) =>
+    c.send([await c.program.methods.cancelExit().accountsPartial({ seller: c.owner, listing }).instruction()]),
+  /** maxCost in micro-units (bigint). */
+  takeExit: async (c: Ctx, market: PublicKey, lst: Acc, maxCostMicro: bigint) =>
+    c.send([await c.program.methods.takeExit(new BN(maxCostMicro.toString())).accountsPartial({
+      buyer: c.owner, market, position: lst.account.position, listing: lst.publicKey, sellerWallet: lst.account.seller,
+      sellerUser: c.P.user(market, lst.account.seller), buyerUser: c.P.user(market, c.owner),
+    }).instruction()]),
+  split: async (c: Ctx, market: PublicKey, pos: Acc, n: number, positionCount: number) =>
+    c.send([await c.program.methods.splitPosition(amt(n)).accountsPartial({
+      caller: c.owner, market, position: pos.publicKey, newPosition: c.P.position(market, positionCount),
+      longUser: c.P.user(market, pos.account.longOwner), shortUser: c.P.user(market, pos.account.shortOwner),
+    }).instruction()]),
+  commitLock: async (c: Ctx, pos: Acc, untilTs: number) =>
+    c.send([await c.program.methods.commitLock(new BN(untilTs)).accountsPartial({ owner: c.owner, position: pos.publicKey }).instruction()]),
 };
 
 const MAP: [RegExp, string][] = [
@@ -45,6 +78,12 @@ const MAP: [RegExp, string][] = [
   [/BelowMinimum/, "Amount is below the market minimum."],
   [/AboveMaximum/, "Amount is above the market maximum per order."],
   [/NotAuthorizedToSettle/, "Only a counterparty can settle, unless one side's payout is already 0."],
+  [/NotSideOwner/, "You don't hold that side of the position."],
+  [/LockActive/, "The long is under a voluntary commitment lock."],
+  [/EquityTooLow/, "Side equity is below 25% of collateral; it cannot be transferred."],
+  [/ProceedsBelowMinimum/, "Exit proceeds are below the seller's minimum."],
+  [/CostAboveMaximum/, "Exit cost rose above your maximum (price moved). Retry."],
+  [/InvalidLock/, "Invalid lock time (must extend the current lock, at most 365 days)."],
 ];
 export function mapError(raw: string): string {
   for (const [re, msg] of MAP) if (re.test(raw)) return msg;

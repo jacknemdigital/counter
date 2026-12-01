@@ -1,184 +1,247 @@
 "use client";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { PublicKey } from "@solana/web3.js";
-import { ChevronDown, ChevronRight, Users, RefreshCw, Info, ExternalLink } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { ChevronDown, ChevronRight, RefreshCw, Info, ExternalLink } from "lucide-react";
 import Chart from "./Chart";
-import { useCounter, Acc, sigsOf } from "./CounterProvider";
-import { StatusBadge, TokenImg, Dialog } from "./ui";
-import { txs } from "../lib/tx";
-import { fromPrice, payouts, USDC, explorerTx } from "../lib/client";
+import PositionsTable, { viewOf } from "./Positions";
+import { useCounter, sigsOf } from "./CounterProvider";
+import { StatusBadge, TokenImg, Skel } from "./ui";
+import { txs, MAX_FILLS_PER_TX } from "../lib/tx";
+import { fromPrice, equity, USDC, explorerTx } from "../lib/client";
 import { compactUsd, fmtPrice, fmtPct, fmtAmt, short, ago } from "../lib/format";
+import { Acc, tu, isLongSide, sideName, restrictedOf, PAUSE_REASON, demandFor } from "../lib/market";
+import { useRowsFor, useLocal } from "../lib/hooks";
 
-const tu = (n: any) => Number(n.toString()) / USDC;
-const isLongSide = (s: any) => "long" in s;
+type Tab = "pos" | "ord" | "trades" | "oracle" | "dev" | "act";
 
 export default function Trade({ mint }: { mint: string }) {
+  const router = useRouter();
   const c = useCounter();
-  const { owner, markets, orders, program, P, usdcMint, now, run, post, busy, activity, loaded } = c;
+  const { owner, markets, orders, positions: allPos, users, listings, listingPos, cfg, program, P, now, run, post, busy, activity, loaded } = c;
   const tokenMint = useMemo(() => { try { return new PublicKey(mint); } catch { return null; } }, [mint]);
   const mk = useMemo(() => markets.find((m) => m.account.tokenMint.toBase58() === mint) as Acc | undefined, [markets, mint]);
   const m = mk?.account; const mpk = mk?.publicKey;
-  const [row, setRow] = useState<any>(null);
+  const rows = useRowsFor([mint]); const row = rows.get(mint) ?? null;
+  const mints = useMemo(() => markets.map((x) => x.account.tokenMint.toBase58()), [markets]);
+  const mRows = useRowsFor(mints);
+  const [, setLastMarket] = useLocal<string>("counter.market", "");
+  useEffect(() => { if (m) setLastMarket(mint); }, [m, mint]); // eslint-disable-line
+
   const [assess, setAssess] = useState<any>(null);
   const [assessErr, setAssessErr] = useState<string | null>(null);
-  const [positions, setPositions] = useState<Acc[]>([]);
-  const [user, setUser] = useState<any>(null);
-  const [cfg, setCfg] = useState(false);
-  const [devOpen, setDevOpen] = useState(false);
-  const [tab, setTab] = useState<"pos" | "ord" | "act">("pos");
+  const [tab, setTab] = useState<Tab>("pos");
+  const [act, setAct] = useState<any>(null);
+  const [actErr, setActErr] = useState<string | null>(null);
+  const [oracle, setOracle] = useState<any>(null);
 
   const [side, setSide] = useState<"long" | "short">("long");
-  const [mode, setMode] = useState<"take" | "place">("place");
+  const [mode, setMode] = useState<"take" | "place">("take");
   const [coll, setColl] = useState("");
   const [limit, setLimit] = useState("");
-  const [picked, setPicked] = useState<string | null>(null);
   const [fundsOpen, setFundsOpen] = useState(false);
   const [dep, setDep] = useState("100"); const [wd, setWd] = useState("50");
 
-  useEffect(() => { fetch("/api/config").then((r) => r.json()).then((j) => setCfg(!!j.createMarketEnabled)).catch(() => {}); }, []);
-  useEffect(() => { fetch(`/api/tokens?mints=${mint}`).then((r) => r.json()).then((j) => setRow(j.rows?.[0] ?? null)).catch(() => {}); }, [mint]);
-  const loadAssess = useCallback(() => {
-    if (assess) return;
-    fetch(`/api/assess?mint=${mint}`).then((r) => r.json().then((j) => { if (!r.ok) throw new Error(j.error); setAssess(j); })).catch((e) => setAssessErr(e.message));
-  }, [mint, assess]);
   const deployed = !!m;
+  const loadAssess = useCallback(() => {
+    if (assess || assessErr) return;
+    fetch(`/api/assess?mint=${mint}`).then((r) => r.json().then((j) => { if (!r.ok) throw new Error(j.error); setAssess(j); })).catch((e) => setAssessErr(e.message));
+  }, [mint, assess, assessErr]);
   useEffect(() => { if (loaded && !deployed) loadAssess(); }, [loaded, deployed, loadAssess]);
+  useEffect(() => { if (tab === "dev") loadAssess(); }, [tab, loadAssess]);
+  useEffect(() => { setAssess(null); setAssessErr(null); setAct(null); setOracle(null); }, [mint]);
+  useEffect(() => { if (loaded && !deployed && tokenMint) fetch(`/api/oracle?mint=${mint}`).then((r) => r.json()).then(setOracle).catch(() => {}); }, [loaded, deployed, mint, tokenMint]);
 
-  const loadChain = useCallback(async () => {
-    if (!mpk) return;
-    try {
-      const f = [{ memcmp: { offset: 8, bytes: mpk.toBase58() } }];
-      setPositions((await program.account.position.all(f)) as any);
-      setUser(owner ? await program.account.userAccount.fetchNullable(P.user(mpk, owner)) : null);
-    } catch {}
-  }, [mpk?.toBase58(), program, owner, P]); // eslint-disable-line
-  useEffect(() => { loadChain(); }, [loadChain, orders]);
+  const positions = useMemo(() => allPos.filter((p) => mpk && p.account.market.equals(mpk)), [allPos, mpk]);
+  const user = useMemo(() => (mpk ? users.find((u) => u.account.market.equals(mpk))?.account ?? null : null), [users, mpk]);
+
+  // activity (trades / oracle tabs)
+  useEffect(() => {
+    if (!mpk || (tab !== "trades" && tab !== "oracle")) return;
+    let dead = false;
+    const go = () => fetch(`/api/activity?market=${mpk.toBase58()}&limit=25`).then(async (r) => { const j = await r.json(); if (!r.ok) throw new Error(j.error); if (!dead) { setAct(j); setActErr(null); } }).catch((e) => !dead && setActErr(e.message));
+    go(); const t = setInterval(go, 30000);
+    return () => { dead = true; clearInterval(t); };
+  }, [mpk?.toBase58(), tab]); // eslint-disable-line
 
   const L = m ? m.leverageBps / 10000 : 1;
   const p0 = m ? fromPrice(m.price) : 0;
-  const age = m ? now - m.lastPriceTs.toNumber() : 0;
-  const stale = !!m && (m.lastPriceTs.toNumber() === 0 || age > m.maxStalenessSecs.toNumber());
-  const restricted: string[] = m ? m.restrictedCount ? m.restricted.slice(0, m.restrictedCount).map((k: PublicKey) => k.toBase58()) : [] : [];
+  const lastTs = m ? m.lastPriceTs.toNumber() : 0;
+  const stale = !!m && (lastTs === 0 || now - lastTs > m.maxStalenessSecs.toNumber());
+  const paused = !!m?.paused;
+  const restricted = restrictedOf(m);
   const iAmRestricted = !!owner && restricted.includes(owner.toBase58());
 
   const mOrders = useMemo(() => orders.filter((o) => mpk && o.account.market.equals(mpk)), [orders, mpk]);
+  const mListings = useMemo(() => listings.filter((l) => mpk && l.account.market.equals(mpk)), [listings, mpk]);
   const shorts = mOrders.filter((o) => !isLongSide(o.account.side)).sort((a, b) => tu(b.account.remaining) - tu(a.account.remaining));
   const longs = mOrders.filter((o) => isLongSide(o.account.side)).sort((a, b) => tu(b.account.remaining) - tu(a.account.remaining));
-  const pickedOrd = mOrders.find((o) => o.publicKey.toBase58() === picked);
+  const myOrders = mOrders.filter((o) => owner && o.account.owner.equals(owner));
+  const mkOf = useMemo(() => new Map(mk ? [[mk.publicKey.toBase58(), mk]] : []), [mk]);
+  const myPos = useMemo(() => positions.map((p) => viewOf(p, owner, mkOf, listings, now)).filter(Boolean) as NonNullable<ReturnType<typeof viewOf>>[], [positions, owner, mkOf, listings, now]);
+  const demand = mpk ? demandFor(mpk, orders, listings, listingPos) : null;
 
-  const pickOrder = (o: Acc) => {
-    const k = o.publicKey.toBase58(); setPicked(k); setMode("take");
-    setSide(isLongSide(o.account.side) ? "short" : "long"); setColl(String(tu(o.account.remaining)));
-  };
-  useEffect(() => { if (mode === "take" && pickedOrd && (isLongSide(pickedOrd.account.side) ? "short" : "long") !== side) { setPicked(null); setColl(""); } }, [side]); // eslint-disable-line
-
+  // ---- take planning: aggregate across compatible resting orders, best first
   const collN = Number(coll);
   const free = user ? tu(user.free) : 0;
   const lo = m ? tu(m.minCollateral) : 0, hi = m ? tu(m.maxOrderCollateral) : 0;
   const floor = side === "long" ? p0 * (1 - 1 / L) : p0 * (1 + 1 / L);
-  const needWallet = !owner;
-  const valid = collN > 0 && (!m || (collN >= lo && collN <= hi)) && (mode === "place" || (pickedOrd && collN <= tu(pickedOrd.account.remaining)));
+  const compatible = useMemo(() => {
+    const opp = side === "long" ? shorts : longs; // taking resting shorts to go long; resting longs to go short
+    return opp.filter((o) => {
+      if (owner && o.account.owner.equals(owner)) return false;
+      const lim = fromPrice(o.account.limitPrice);
+      if (o.account.limitPrice.isZero()) return true;
+      return isLongSide(o.account.side) ? p0 <= lim : p0 >= lim; // long maker pays up to limit; short maker wants at least limit
+    });
+  }, [side, shorts, longs, owner, p0]);
+  const plan = useMemo(() => {
+    let left = collN > 0 ? collN : 0; const fills: { ord: Acc; amount: number }[] = [];
+    for (const o of compatible) {
+      if (left <= 1e-9) break;
+      const take = Math.min(left, tu(o.account.remaining));
+      if (take < lo - 1e-9) continue;
+      fills.push({ ord: o, amount: Math.round(take * USDC) / USDC }); left -= take;
+    }
+    const exec = fills.reduce((s, f) => s + f.amount, 0);
+    return { fills, exec, remaining: Math.max(0, (collN > 0 ? collN : 0) - exec) };
+  }, [compatible, collN, lo]);
+  const availOpp = compatible.reduce((s, o) => s + tu(o.account.remaining), 0);
+
+  const sideBlocked = side === "short" && iAmRestricted ? "This wallet is an identified developer; the program rejects any order or fill that makes you short." : null;
+  const priceBlocked = paused ? PAUSE_REASON[m?.pauseReason ?? 1] || "Market paused" : stale ? "Reference price is stale; refresh it first." : null;
+  const inRange = collN >= lo && collN <= hi;
+  const canTake = !!owner && !sideBlocked && !priceBlocked && plan.fills.length > 0 && collN > 0 && collN <= free + 1e-9;
+  const canPlace = !!owner && !sideBlocked && inRange && collN <= free + 1e-9;
+  const nTx = Math.ceil(plan.fills.length / MAX_FILLS_PER_TX);
+
   const submit = async () => {
     if (!mpk) return;
     if (mode === "place") {
       const lim = limit.trim() ? Number(limit) : null;
-      if (await run(`Place ${side} order`, mpk, (x) => txs.placeOrder(x, mpk, side, collN, lim))) setColl("");
-    } else if (pickedOrd) {
-      if (await run(`Take ${isLongSide(pickedOrd.account.side) ? "long" : "short"} order`, mpk, (x) => txs.fillOrder(x, mpk, pickedOrd as any, collN))) { setPicked(null); setColl(""); }
+      if (await run(`Post ${side} order`, mpk, (x) => txs.placeOrder(x, mpk, side, collN, lim))) setColl("");
+    } else {
+      const fills = plan.fills; const pc = m.positionCount.toNumber();
+      if (await run(`Take ${side === "long" ? "short" : "long"} orders (${fills.length} fill${fills.length === 1 ? "" : "s"})`, mpk, (x) => txs.fillMany(x, mpk, fills, pc))) setColl("");
     }
   };
+  const postRemaining = () => { setColl(String(Math.round(plan.remaining * USDC) / USDC)); setMode("place"); };
 
-  // positions
-  const est = (p: Acc) => (m && m.price.gtn(0) ? payouts(BigInt(p.account.collateralPerSide.toString()), BigInt(p.account.entryPrice.toString()), BigInt(m.price.toString()), BigInt(p.account.leverageBps)) : null);
-  const myPos = positions.filter((p) => owner && (p.account.longOwner.equals(owner) || p.account.shortOwner.equals(owner)));
-  const exhaustedOthers = positions.filter((p) => { const e = est(p); return e && (e[0] === 0n || e[1] === 0n) && !myPos.includes(p); });
-  const myOrders = mOrders.filter((o) => owner && o.account.owner.equals(owner));
-  const devExposure = (addr: string) => positions.filter((p) => p.account.longOwner.toBase58() === addr).reduce((s, p) => s + tu(p.account.collateralPerSide), 0);
-
-  const posRow = (p: Acc, mine: boolean) => {
-    const a = p.account; const e = est(p); const isLong = !!owner && a.longOwner.equals(owner);
-    const cps = tu(a.collateralPerSide); const pay = e ? Number(isLong ? e[0] : e[1]) / USDC : null;
-    const exhausted = e && (e[0] === 0n || e[1] === 0n);
-    return (
-      <tr key={p.publicKey.toBase58()}>
-        <td className="muted">#{a.id.toString()}</td>
-        <td className={isLong ? "long" : "short"}>{mine ? (isLong ? "Long" : "Short") : "—"}{mine && isLong && a.shortOwner.equals(owner!) ? " / Short" : ""}</td>
-        <td className="right num">{fmtAmt(cps)}</td><td className="right num">{fmtPrice(fromPrice(a.entryPrice))}</td><td className="right num">{fmtPrice(p0)}</td>
-        <td className="right num">{pay == null ? "—" : fmtAmt(pay)}</td>
-        <td className={`right num ${pay == null ? "" : pay - cps >= 0 ? "long" : "short"}`}>{pay == null || !mine ? "—" : (pay - cps >= 0 ? "+" : "") + fmtAmt(pay - cps)}</td>
-        <td className="right"><span className="tip r" data-tip="Settling closes both sides of the matched pair at the current reference price."><button className="btn sm" disabled={busy || !owner || !mpk} onClick={() => run("Settle", mpk!, (x) => txs.settle(x, mpk!, p as any))}>Settle{exhausted ? " (side exhausted)" : ""}</button></span></td>
-      </tr>);
+  const buyListing = (l: Acc) => {
+    const p = listingPos.get(l.account.position.toBase58());
+    if (!p || !mpk) return;
+    const s = sideName(l.account.side);
+    const e = equity(BigInt(p.collateralPerSide.toString()), BigInt(p.entryPrice.toString()), BigInt(m.price.toString()), BigInt(p.leverageBps), s);
+    const max = (e * 101n + 99n) / 100n;
+    return run(`Buy ${s} position`, mpk, (x) => txs.takeExit(x, mpk, l, max));
+  };
+  const listingInfo = (l: Acc) => {
+    const p = listingPos.get(l.account.position.toBase58());
+    const s = sideName(l.account.side);
+    if (!p) return { s, cps: 0, e: null as number | null, reason: "Position data loading" };
+    const cps = tu(p.collateralPerSide);
+    const eB = equity(BigInt(p.collateralPerSide.toString()), BigInt(p.entryPrice.toString()), BigInt(m.price.toString()), BigInt(p.leverageBps), s);
+    const e = Number(eB) / USDC;
+    const reason = owner && l.account.seller.equals(owner) ? "Your listing" : paused ? "Market paused" : stale ? "Reference price stale" : eB * 4n < BigInt(p.collateralPerSide.toString()) ? "Equity below 25% of collateral" :
+      s === "long" && p.lockUntil.toNumber() > now ? "Long is commitment-locked" : s === "short" && iAmRestricted ? "Restricted wallets can't buy short sides" : !owner ? "Connect wallet" :
+      e < tu(l.account.minProceeds) ? "Equity below seller's minimum" : null;
+    return { s, cps, e, reason };
   };
 
   if (!tokenMint) return <div className="notice err">Invalid mint address.</div>;
-  if (!loaded) return <div className="empty">Loading market…</div>;
+  if (!loaded) return <div className="panel header-strip" style={{ minHeight: 64 }}><Skel w="200px" /></div>;
 
   const name = row?.name ?? assess?.name ?? short(mint), sym = row?.symbol ?? assess?.symbol ?? "";
-  const status = !m ? (row?.prescreen ?? "insufficient") : m.paused ? "paused" : "active";
+  const dem = demand && demand.orders + demand.listings > 0;
+  const status = !m ? (row?.screen?.tier ?? "insufficient") : paused ? "paused" : dem ? "executable" : "deployed";
   const spot = row?.priceUsd ?? assess?.assessment?.metrics?.priceUsd ?? null;
   const am = assess?.assessment;
+  const conf = m ? m.lastConfBps / 100 : 0;
 
   return (
     <>
       <div className="panel header-strip">
+        {deployed && <select className="mselect" aria-label="Market" value={mint} onChange={(e) => router.push(`/trade/${e.target.value}`)}>
+          {markets.map((x) => { const mt = x.account.tokenMint.toBase58(); return <option key={mt} value={mt}>{mRows.get(mt)?.symbol ?? short(mt)}</option>; })}
+        </select>}
         <div className="row"><TokenImg url={row?.imageUrl} size={28} /><div><div style={{ fontSize: 16, fontWeight: 600 }}>{sym || name}</div><div className="muted small">{name}</div></div></div>
-        <div className="stat"><span className="l">{m ? "Reference price (on-chain oracle)" : "Spot price (CoinGecko)"}</span><span className="bigprice num">{fmtPrice(m ? p0 : spot)}</span></div>
+        <div className="stat"><span className="l">{m ? "Reference price (on-chain oracle)" : "Spot price (CoinGecko)"}</span><span className="bigprice num">{fmtPrice(m ? p0 : spot)}</span>
+          {m && <span className="small t2">{m.lastSources} pool{m.lastSources === 1 ? "" : "s"} · ±{conf.toFixed(1)}%{lastTs ? ` · ${ago(lastTs, now)}` : ""}{stale && <span className="amber"> (stale)</span>}</span>}</div>
         {m && <div className="stat"><span className="l">Spot (CoinGecko)</span><span className="v num">{fmtPrice(spot)}</span></div>}
-        <div className="stat"><span className="l">24h</span><span className={`v num ${row?.change24h == null ? "" : row.change24h >= 0 ? "long" : "short"}`}>{fmtPct(row?.change24h)}</span></div>
-        <div className="stat"><span className="l">{row?.isFdv ? "FDV" : "Market cap"}</span><span className="v num">{compactUsd(row?.marketCapUsd)}</span></div>
+        <div className="stat"><span className="l">24h</span><span className={`v num ${row?.change.h24 == null ? "" : row.change.h24 >= 0 ? "long" : "short"}`}>{fmtPct(row?.change.h24)}</span></div>
+        <div className="stat"><span className="l">{row?.marketCapUsd == null && row?.fdvUsd != null ? "FDV" : "Mkt cap (circ.)"}</span><span className="v num">{compactUsd(row?.marketCapUsd ?? row?.fdvUsd)}</span></div>
         <div className="stat"><span className="l">Liquidity</span><span className="v num">{compactUsd(row?.liquidityUsd)}</span></div>
         <div className="stat"><span className="l">Status</span><span className="v"><StatusBadge s={status as any} /></span></div>
         {m && <>
+          <div className="stat"><span className="l">Matched volume</span><span className="v num">{fmtAmt(tu(m.matchedVolume))} test-USDC</span></div>
+          <div className="stat"><span className="l">Open interest</span><span className="v num">{fmtAmt(tu(m.longOpenInterest))} / side</span></div>
           <div className="stat"><span className="l">Leverage</span><span className="v num">{L.toFixed(1)}×</span></div>
-          <div className="stat"><span className="l">Oracle</span>
-            <span className={`v ${stale ? "amber" : ""}`}>updated {ago(m.lastPriceTs.toNumber(), now)}{stale ? " (stale)" : ""}{" "}
-              <button className="btn sm" disabled={busy} onClick={() => run("Refresh price", mpk!, async () => sigsOf(await post("/api/push-price", { mint })), false)}><RefreshCw size={12} /> Refresh price</button></span></div>
-          <div className="stat"><span className="l">Developers</span><button className="btn sm" onClick={() => { setDevOpen(true); loadAssess(); }}><Users size={12} /> {restricted.length} restricted wallet{restricted.length === 1 ? "" : "s"}</button></div>
+          <div className="stat"><span className="l">Oracle</span><button className="btn sm" disabled={busy} onClick={() => run("Refresh price", mpk!, async () => sigsOf(await post("/api/push-price", { mint })), false)}><RefreshCw size={12} /> Refresh price</button></div>
         </>}
+        {paused && <div className="notice warn" style={{ flexBasis: "100%" }}>{PAUSE_REASON[m.pauseReason] || "Market paused"}. New orders, fills and exits are blocked until the price recovers or an admin resumes.</div>}
       </div>
 
       <div className="trade">
         <Chart mint={mint} refPrice={m ? p0 : null} />
         {deployed ? (<>
-          <div className="panel book">
+          <div className="panel book" style={{ overflow: "auto", maxHeight: 560 }}>
             <div className="panel-h">Order book (on-chain)</div>
             <div className="hd"><span>Size</span><span className="right">Limit</span><span className="right">Maker</span></div>
-            {mOrders.length === 0 && <div className="empty">No resting orders. New orders rest until another trader takes the other side.</div>}
-            {mOrders.length > 0 && <>
-              <div className="small short" style={{ padding: "2px 12px" }}>Shorts (resting)</div>
-              {shorts.length ? shorts.map((o) => bookRow(o, "short")) : <div className="muted small" style={{ padding: "2px 12px" }}>none</div>}
-              <div className="mid"><span className="num">{fmtPrice(p0)}</span><span className="muted small">reference</span></div>
-              <div className="small long" style={{ padding: "2px 12px" }}>Longs (resting)</div>
-              {longs.length ? longs.map((o) => bookRow(o, "long")) : <div className="muted small" style={{ padding: "2px 12px" }}>none</div>}
-            </>}
+            <div className="small short" style={{ padding: "2px 12px" }}>Shorts (resting)</div>
+            {shorts.length ? shorts.map((o) => bookRow(o, "short")) : <div className="muted small" style={{ padding: "2px 12px" }}>none</div>}
+            <div className="mid"><span className="num">{fmtPrice(p0)}</span><span className="muted small">reference</span></div>
+            <div className="small long" style={{ padding: "2px 12px" }}>Longs (resting)</div>
+            {longs.length ? longs.map((o) => bookRow(o, "long")) : <div className="muted small" style={{ padding: "2px 12px" }}>none</div>}
+            {!mOrders.length && <div className="empty" style={{ padding: 12 }}>No resting orders. Post the first long or short.</div>}
+            <div className="subtle-h" style={{ borderTop: "1px solid var(--border)", marginTop: 6 }}>Positions for sale</div>
+            {mListings.length ? <table className="t compact" style={{ fontSize: 11 }}><thead><tr><th>Side</th><th className="right">C</th><th className="right">Price (equity)</th><th className="right">Min</th><th></th></tr></thead><tbody>
+              {mListings.map((l) => { const i = listingInfo(l); return (
+                <tr key={l.publicKey.toBase58()}><td className={i.s}>{i.s === "long" ? "Long" : "Short"}</td><td className="right num">{fmtAmt(i.cps)}</td>
+                  <td className="right num">{i.e == null ? "—" : fmtAmt(i.e)}</td><td className="right num">{l.account.minProceeds.isZero() ? "—" : fmtAmt(tu(l.account.minProceeds))}</td>
+                  <td className="right"><span className="tip r" data-tip={i.reason ?? `Pay current equity (max ${i.e == null ? "—" : fmtAmt(i.e * 1.01)} with 1% slippage); take over the ${i.s} with original terms.`}><button className="btn sm" disabled={busy || !!i.reason} onClick={() => buyListing(l)}>Buy</button></span></td></tr>); })}</tbody></table>
+              : <div className="muted small" style={{ padding: "2px 12px 10px" }}>None. Holders can list a side to exit at the current mark.</div>}
           </div>
           <div className="panel">
             <div className="panel-b">
               <div className="sidetog"><button className={`long ${side === "long" ? "on" : ""}`} onClick={() => setSide("long")}>Long</button><button className={`short ${side === "short" ? "on" : ""}`} onClick={() => setSide("short")}>Short</button></div>
-              <div className="seg" style={{ marginTop: 12 }}><button className={mode === "take" ? "on" : ""} onClick={() => setMode("take")}>Take order</button><button className={mode === "place" ? "on" : ""} onClick={() => setMode("place")}>Place order</button></div>
-              {side === "short" && iAmRestricted && <div className="notice warn" style={{ marginTop: 12 }}>This wallet is an identified developer. The program will reject any order or fill that makes you short.</div>}
-              {mode === "take" && !pickedOrd && <div className="muted" style={{ marginTop: 12 }}>Pick an opposite-side order from the book. It executes immediately at the on-chain reference price.</div>}
-              {mode === "take" && pickedOrd && <div className="muted" style={{ marginTop: 12 }}>Taking {isLongSide(pickedOrd.account.side) ? "long" : "short"} order by {short(pickedOrd.account.owner.toBase58())}: up to {fmtAmt(tu(pickedOrd.account.remaining), 6)} test-USDC.</div>}
+              <div className="seg" style={{ marginTop: 12 }}><button className={mode === "take" ? "on" : ""} onClick={() => setMode("take")}>Take</button><button className={mode === "place" ? "on" : ""} onClick={() => setMode("place")}>Post order</button></div>
+              {sideBlocked && <div className="notice warn" style={{ marginTop: 12 }}>{sideBlocked}</div>}
+              {priceBlocked && mode === "take" && <div className="notice warn" style={{ marginTop: 12 }}>{priceBlocked}</div>}
               <div className="field"><label>Collateral (test-USDC)</label>
                 <div className="inwrap"><input inputMode="decimal" value={coll} onChange={(e) => setColl(e.target.value)} placeholder="0.00" />
-                  <button className="btn sm max" onClick={() => setColl(String(mode === "take" && pickedOrd ? Math.min(free, tu(pickedOrd.account.remaining)) : Math.min(free, hi)))}>Max</button></div></div>
+                  <button className="btn sm max" onClick={() => setColl(String(Math.floor(Math.min(free, mode === "place" ? hi : Math.max(availOpp, 0) || free) * 1e6) / 1e6))}>Max</button></div></div>
               {mode === "place" && <div className="field"><label>Limit price, USD (optional; blank = any)</label><input inputMode="decimal" value={limit} onChange={(e) => setLimit(e.target.value)} placeholder={side === "long" ? "fills only if oracle ≤ limit" : "fills only if oracle ≥ limit"} /></div>}
+
+              {mode === "take" && <div style={{ marginTop: 12 }}>
+                {availOpp <= 0 ? <div className="notice">No opposite liquidity right now. <button className="btn sm" style={{ marginLeft: 6 }} onClick={() => setMode("place")}>Post a {side} order and wait for a {side === "long" ? "short" : "long"}</button></div>
+                  : collN > 0 ? <>
+                    <div className="kv"><span>Executable now</span><span className="num"><b>{fmtAmt(plan.exec, 6)}</b> test-USDC</span></div>
+                    {plan.remaining > 1e-9 && <div className="kv"><span>Remaining</span><span className="num amber">{fmtAmt(plan.remaining, 6)} would need a resting order</span></div>}
+                    {plan.fills.map((f, i) => <div key={i} className="kv small"><span className="muted">Fill {i + 1} · {short(f.ord.account.owner.toBase58())}</span><span className="num">{fmtAmt(f.amount, 6)}</span></div>)}
+                    {plan.fills.length > 0 && <div className="muted small">{plan.fills.length} fill{plan.fills.length === 1 ? "" : "s"} in {nTx} transaction{nTx === 1 ? "" : "s"} (max {MAX_FILLS_PER_TX} per tx). Executes at the on-chain reference price.</div>}
+                    {plan.remaining > 1e-9 && plan.exec > 0 && <button className="btn sm" style={{ marginTop: 6 }} onClick={postRemaining}>Post remaining as order</button>}
+                    {plan.exec === 0 && <div className="notice warn" style={{ marginTop: 6 }}>No compatible order at this size or reference price. <button className="btn sm" onClick={postRemaining}>Post as order</button></div>}
+                  </> : <div className="muted small">Available to take: <b className="num">{fmtAmt(availOpp)}</b> test-USDC across {compatible.length} resting {side === "long" ? "short" : "long"} order{compatible.length === 1 ? "" : "s"}. Enter an amount.</div>}
+              </div>}
+
               <div style={{ marginTop: 12 }}>
                 <div className="kv"><span>Available (free)</span><span className="num">{fmtAmt(free, 6)}</span></div>
+                <div className="kv"><span>Collateral required</span><span className="num">{fmtAmt(Math.max(mode === "take" ? plan.exec : collN, 0), 6)}</span></div>
                 <div className="kv"><span>Leverage</span><span className="num">{L.toFixed(1)}×</span></div>
                 <div className="kv"><span>Max loss</span><span className="num">{fmtAmt(Math.max(collN, 0), 6)} test-USDC</span></div>
                 <div className="kv"><span>Max payout</span><span className="num">{fmtAmt(2 * Math.max(collN, 0), 6)} test-USDC</span></div>
                 <div className="kv"><span>Payout floor price</span><span className="num">{fmtPrice(floor)}</span></div>
                 <div className="kv"><span>Min / max order</span><span className="num">{fmtAmt(lo)} / {fmtAmt(hi)}</span></div>
               </div>
-              <button className={`btn block ${side}`} style={{ marginTop: 12 }} disabled={busy || needWallet || !valid} onClick={submit}>
-                {needWallet ? "Connect wallet" : mode === "take" ? `Take order as ${side}` : `Place ${side} order`}</button>
-              {mode === "place" && <div className="muted small" style={{ marginTop: 8 }}>Rests unmatched until another trader fills it. Protocol supplies no liquidity.</div>}
-              <div className="muted small" style={{ marginTop: 4 }}>Fills execute at the on-chain reference price. Each side escrows the same collateral; payout is bounded to 0–2C.</div>
+              <button className={`btn block ${side}`} style={{ marginTop: 12 }} disabled={busy || !owner || (mode === "take" ? !canTake : !canPlace)} onClick={submit}>
+                {!owner ? "Connect wallet" : mode === "take" ? `Take as ${side}` : `Post ${side} order`}</button>
+              {owner && collN > free + 1e-9 && <div className="muted small" style={{ marginTop: 6 }}>Needs {fmtAmt(collN - free, 6)} more free collateral. Open Funds below to deposit.</div>}
+              {mode === "place" && collN > 0 && !inRange && <div className="muted small" style={{ marginTop: 6 }}>Order size must be within {fmtAmt(lo)} to {fmtAmt(hi)}.</div>}
+              <div className="muted small" style={{ marginTop: 8 }}>Protocol supplies no liquidity: posted orders rest until another trader takes the other side. Each side escrows equal collateral C; payout is bounded to 0 to 2C. No funding, no liquidation engine, no fees. You can exit by selling your side at the mark.</div>
               <button className="btn sm ghost" style={{ marginTop: 12 }} onClick={() => setFundsOpen(!fundsOpen)}>{fundsOpen ? <ChevronDown size={14} /> : <ChevronRight size={14} />} Funds</button>
               {fundsOpen && <div className="stack" style={{ marginTop: 8 }}>
-                <div className="kv"><span>Free / locked</span><span className="num">{fmtAmt(free, 6)} / {user ? fmtAmt(tu(user.locked), 6) : "0"}</span></div>
-                <button className="btn" disabled={busy || !owner} onClick={() => run("Faucet", mpk!, async () => sigsOf(await post("/api/faucet", { owner: owner!.toBase58() })), false)}>Faucet (test-USDC)</button>
+                <div className="kv"><span>Free / locked (escrow)</span><span className="num">{fmtAmt(free, 6)} / {user ? fmtAmt(tu(user.locked), 6) : "0"}</span></div>
+                <button className="btn" disabled={busy || !owner} onClick={() => run("Faucet", mpk!, async () => sigsOf(await post("/api/faucet", { owner: owner!.toBase58() })), false)}>Faucet (test-USDC, no value)</button>
                 <div className="row"><input value={dep} onChange={(e) => setDep(e.target.value)} /><button className="btn" disabled={busy || !owner || !(Number(dep) > 0)} onClick={() => run("Deposit", mpk!, (x) => txs.deposit(x, mpk!, Number(dep)))}>Deposit</button></div>
                 <div className="row"><input value={wd} onChange={(e) => setWd(e.target.value)} /><button className="btn" disabled={busy || !owner || !(Number(wd) > 0)} onClick={() => run("Withdraw", mpk!, (x) => txs.withdraw(x, mpk!, Number(wd)))}>Withdraw</button></div>
               </div>}
@@ -188,20 +251,25 @@ export default function Trade({ mint }: { mint: string }) {
           <div className="panel" style={{ gridColumn: "2 / 4" }}>
             <div className="panel-h">Not deployed</div>
             <div className="panel-b stack">
-              {cfg ? <button className="btn" disabled={busy || !am?.eligible} onClick={() => run("Create market", null, async () => sigsOf(await post("/api/create-market", { mint })), false)}>Create market (operator-signed)</button>
-                : <div className="notice">Not deployed — market creation is operator-only on this deployment.</div>}
+              <div className="muted small">Search → assess → create → first order</div>
               {assessErr && <div className="notice err">Assessment failed: {assessErr}</div>}
               {!am && !assessErr && <div className="muted">Running full assessment…</div>}
               {am && <>
-                <div><b className={am.eligible ? "long" : "short"}>{am.eligible ? "Eligible" : "Not eligible"}</b> <span className="muted">(full assessment; eligibility ≠ counterparty liquidity)</span></div>
+                <div><b className={am.eligible ? "long" : "short"}>{am.eligible ? "Eligible" : "Not eligible"}</b> <span className="muted">(full assessment; eligibility is not safety or counterparty demand)</span></div>
                 {am.reasons?.map((r: string) => <div key={r} className="notice err">{r}</div>)}
                 {am.warnings?.map((r: string) => <div key={r} className="notice warn">{r}</div>)}
                 <div>
                   <div className="kv"><span>Daily volatility</span><span className="num">{am.metrics?.dailyVol == null ? "—" : (am.metrics.dailyVol * 100).toFixed(1) + "%"}</span></div>
                   <div className="kv"><span>Pools</span><span className="num">{am.metrics?.poolCount ?? "—"}</span></div>
                   <div className="kv"><span>24h volume</span><span className="num">{compactUsd(am.metrics?.volume24hUsd)}</span></div>
+                  {oracle && <div className="kv"><span>Oracle aggregate</span><span className="num">{oracle.ok ? `${fmtPrice(oracle.priceUsd)} · ${oracle.independentPools} pool${oracle.independentPools === 1 ? "" : "s"} · ±${((oracle.divergenceBps ?? 0) / 100).toFixed(1)}%` : <span className="amber">refused: {oracle.reason}</span>}</span></div>}
                 </div>
-                {am.limits && <div className="muted small">Recommended limits: leverage {am.limits.leverageBps / 10000}×, min {am.limits.minCollateralUsdc} / max order {am.limits.maxOrderCollateralUsdc} / max OI {am.limits.maxOpenInterestUsdc} test-USDC, max staleness {am.limits.maxStalenessSecs}s.</div>}
+                {am.limits && <div className="muted small">Market limits: leverage {am.limits.leverageBps / 10000}×, min {am.limits.minCollateralUsdc} / max order {am.limits.maxOrderCollateralUsdc} / max OI {am.limits.maxOpenInterestUsdc} test-USDC, max staleness {am.limits.maxStalenessSecs}s.</div>}
+                {row?.screen && <div className="fgrid" style={{ padding: 0 }}>{row.screen.factors.map((f) => <div key={f.key} className="f"><b className={f.status}>{f.status}</b> · {f.label}: <span className="t2">{String(f.value)}</span></div>)}</div>}
+                {am.eligible && am.limits && (cfg.createMarketEnabled
+                  ? <><button className="btn block" disabled={busy} onClick={() => run("Create market", null, async () => sigsOf(await post("/api/create-market", { mint })), false)}>Create market</button>
+                    <div className="muted small">Creation is keeper-signed after the server re-runs the full assessment (up to {cfg.maxAutoMarkets} markets on this deployment). Once created, the trade panel activates; then post the first order.</div></>
+                  : <div className="notice">Market creation is disabled on this deployment.</div>)}
               </>}
             </div>
           </div>
@@ -210,56 +278,76 @@ export default function Trade({ mint }: { mint: string }) {
 
       {deployed && (
         <div className="panel" style={{ marginTop: 12 }}>
-          <div className="tabs" style={{ padding: "0 4px" }}>
+          <div className="tabs" style={{ padding: "0 4px", overflowX: "auto" }}>
             <button className={tab === "pos" ? "on" : ""} onClick={() => setTab("pos")}>Positions ({myPos.length})</button>
             <button className={tab === "ord" ? "on" : ""} onClick={() => setTab("ord")}>Open orders ({myOrders.length})</button>
+            <button className={tab === "trades" ? "on" : ""} onClick={() => setTab("trades")}>Trades</button>
+            <button className={tab === "oracle" ? "on" : ""} onClick={() => setTab("oracle")}>Oracle</button>
+            <button className={tab === "dev" ? "on" : ""} onClick={() => setTab("dev")}>Developers</button>
             <button className={tab === "act" ? "on" : ""} onClick={() => setTab("act")}>Activity</button>
           </div>
-          <div style={{ overflow: "auto" }}>
-            {tab === "pos" && (!owner ? <div className="empty">Connect a wallet to see your positions.</div> :
-              <table className="t compact"><thead><tr><th>ID</th><th>Side</th><th className="right">Collateral / side</th><th className="right">Entry</th><th className="right">Reference</th><th className="right">Est. payout</th><th className="right">Est. P&amp;L</th><th></th></tr></thead>
-                <tbody>{myPos.map((p) => posRow(p, true))}{exhaustedOthers.map((p) => posRow(p, false))}
-                  {!myPos.length && !exhaustedOthers.length && <tr><td colSpan={8}><div className="empty">No positions in this market.</div></td></tr>}</tbody></table>)}
+          <div style={{ overflow: "auto", minHeight: 120 }}>
+            {tab === "pos" && (!owner ? <div className="empty">Connect a wallet to see your positions.</div> : <PositionsTable rows={myPos} />)}
             {tab === "ord" && (!owner ? <div className="empty">Connect a wallet to see your orders.</div> :
               <table className="t compact"><thead><tr><th>Side</th><th className="right">Remaining</th><th className="right">Original</th><th className="right">Limit</th><th></th></tr></thead>
-                <tbody>{myOrders.map((o) => <tr key={o.publicKey.toBase58()}><td className={isLongSide(o.account.side) ? "long" : "short"}>{isLongSide(o.account.side) ? "Long" : "Short"}</td>
+                <tbody>{myOrders.map((o) => <tr key={o.publicKey.toBase58()}><td className={sideName(o.account.side)}>{isLongSide(o.account.side) ? "Long" : "Short"}</td>
                   <td className="right num">{fmtAmt(tu(o.account.remaining), 6)}</td><td className="right num">{fmtAmt(tu(o.account.collateral), 6)}</td>
                   <td className="right num">{o.account.limitPrice.isZero() ? "Any" : fmtPrice(fromPrice(o.account.limitPrice))}</td>
                   <td className="right"><button className="btn sm" disabled={busy} onClick={() => run("Cancel order", mpk!, (x) => txs.cancelOrder(x, mpk!, o.publicKey))}>Cancel</button></td></tr>)}
                   {!myOrders.length && <tr><td colSpan={5}><div className="empty">No open orders.</div></td></tr>}</tbody></table>)}
+            {tab === "trades" && (actErr ? <div className="notice err" style={{ margin: 12 }}>Could not load activity: {actErr}</div> : !act ? <div className="empty">Loading on-chain trades…</div> :
+              <table className="t compact"><thead><tr><th>Time</th><th>Type</th><th>Side</th><th className="right">Size (C)</th><th className="right">Price</th><th className="right">Paid</th><th>Parties</th><th>Tx</th></tr></thead>
+                <tbody>{act.trades.map((t: any, i: number) => t.kind === "open" ? (
+                  <tr key={i}><td className="muted">{ago(t.blockTime, now)}</td><td>Matched</td><td className="muted">—</td><td className="right num">{fmtAmt(tu(t.collateralPerSide))}</td><td className="right num">{fmtPrice(fromPrice(BigInt(t.entryPrice)))}</td><td className="right muted">—</td>
+                    <td className="mono">L {short(t.longOwner)} / S {short(t.shortOwner)}</td><td>{txLink(t.sig)}</td></tr>) : (
+                  <tr key={i}><td className="muted">{ago(t.blockTime, now)}</td><td>Exit taken</td><td className={t.side}>{t.side === "long" ? "Long" : "Short"}</td><td className="right num">{fmtAmt(tu(t.collateral))}</td><td className="right num">{fmtPrice(fromPrice(BigInt(t.price)))}</td><td className="right num">{fmtAmt(tu(t.proceeds))}</td>
+                    <td className="mono">{short(t.seller)} → {short(t.buyer)}</td><td>{txLink(t.sig)}</td></tr>))}
+                  {!act.trades.length && <tr><td colSpan={8}><div className="empty">No matched trades or exits found in recent transactions.</div></td></tr>}</tbody></table>)}
+            {tab === "oracle" && (actErr ? <div className="notice err" style={{ margin: 12 }}>Could not load activity: {actErr}</div> : !act ? <div className="empty">Loading oracle history…</div> :
+              <table className="t compact"><thead><tr><th>Time</th><th className="right">Price</th><th className="right">Sources</th><th className="right">Divergence</th><th>Tx</th></tr></thead>
+                <tbody>{act.priceUpdates.map((u: any, i: number) => <tr key={i}><td className="muted">{ago(u.blockTime, now)}</td><td className="right num">{fmtPrice(fromPrice(BigInt(u.price)))}</td><td className="right num">{u.sources}</td><td className="right num">±{(u.confBps / 100).toFixed(2)}%</td><td>{txLink(u.sig)}</td></tr>)}
+                  {!act.priceUpdates.length && <tr><td colSpan={5}><div className="empty">No price updates in recent transactions.</div></td></tr>}</tbody></table>)}
+            {tab === "dev" && devTab()}
             {tab === "act" && <>
-              <div className="muted small" style={{ padding: "8px 12px" }}>This session — transactions submitted from this browser only.</div>
+              <div className="muted small" style={{ padding: "8px 12px" }}>This session: transactions submitted from this browser only.</div>
               <table className="t compact"><tbody>{activity.filter((a) => a.market === mpk?.toBase58()).map((a, i) => <tr key={i}>
                 <td className="muted">{new Date(a.ts).toLocaleTimeString()}</td><td>{a.label}</td><td className={a.ok ? "long" : "short"}>{a.ok ? "Confirmed" : a.error}</td>
-                <td className="right">{a.sigs.map((s) => <a key={s} href={explorerTx(s)} target="_blank" rel="noreferrer" className="mono">{s.slice(0, 10)}… <ExternalLink size={11} style={{ verticalAlign: "-1px" }} /></a>)}</td></tr>)}
+                <td className="right">{a.sigs.map((s) => <span key={s} style={{ marginLeft: 6 }}>{txLink(s)}</span>)}</td></tr>)}
                 {!activity.some((a) => a.market === mpk?.toBase58()) && <tr><td><div className="empty">No transactions yet this session.</div></td></tr>}</tbody></table></>}
           </div>
         </div>
       )}
-
-      {devOpen && (
-        <Dialog title="Identified developer wallets" onClose={() => setDevOpen(false)}>
-          <div className="stack">
-            <div className="notice warn"><Info size={12} style={{ verticalAlign: "-2px" }} /> Identification is address-based. The program blocks listed wallets from short exposure, but an anonymous or unidentified wallet can circumvent it. This does not mean all developers are blocked.</div>
-            <div className="muted small">Restricted on-chain for this market: {restricted.length}</div>
-            {restricted.map((a) => { const d = assess?.developers?.find((x: any) => x.address === a);
-              return <div key={a} className="panel" style={{ padding: 8 }}>
-                <div className="mono" style={{ wordBreak: "break-all" }}>{a}</div>
-                <div className="small t2">{d ? `${d.role} · confidence ${d.confidence}` : assess ? "No evidence in current assessment" : assessErr ? "Evidence unavailable" : "Loading evidence…"}</div>
-                {d?.evidence && <div className="small muted">{d.evidence}</div>}
-                <div className="small">On-chain long exposure here: <b className="num">{fmtAmt(devExposure(a))}</b> test-USDC</div></div>; })}
-            {!restricted.length && <div className="empty">No restricted wallets configured for this market.</div>}
-            {assess?.devNotes?.map((n: string) => <div key={n} className="muted small">{n}</div>)}
-          </div>
-        </Dialog>
-      )}
     </>
   );
+
+  function txLink(s: string) { return <a href={explorerTx(s)} target="_blank" rel="noreferrer" className="mono">{s.slice(0, 8)}… <ExternalLink size={11} style={{ verticalAlign: "-1px" }} /></a>; }
+
+  function devTab() {
+    const lockedLongs = (a: string) => positions.filter((p) => p.account.longOwner.toBase58() === a && p.account.lockUntil.toNumber() > now);
+    return (
+      <div className="stack" style={{ padding: 12 }}>
+        <div className="notice warn"><Info size={12} style={{ verticalAlign: "-2px" }} /> Identification is address-based and heuristic. The program blocks listed wallets from short exposure (placing, taking or buying shorts); they can long, buy longs and close longs unless locked. An anonymous or unidentified wallet can circumvent this, so it does not mean all developers are blocked.</div>
+        {assessErr && <div className="notice err">Evidence unavailable: {assessErr}</div>}
+        {!restricted.length && <div className="empty">No restricted wallets configured for this market.</div>}
+        {restricted.length > 0 && <table className="t compact"><thead><tr><th>Wallet</th><th>Restricted</th><th>Evidence</th><th className="right">Open long exposure</th><th className="right">Resting long orders</th><th className="right">Committed collateral</th><th>Lock expiry</th></tr></thead><tbody>
+          {restricted.map((a) => {
+            const d = assess?.developers?.find((x: any) => x.address === a);
+            const exp = positions.filter((p) => p.account.longOwner.toBase58() === a).reduce((s, p) => s + tu(p.account.collateralPerSide), 0);
+            const rest = mOrders.filter((o) => o.account.owner.toBase58() === a && isLongSide(o.account.side)).reduce((s, o) => s + tu(o.account.remaining), 0);
+            const lk = lockedLongs(a); const lc = lk.reduce((s, p) => s + tu(p.account.collateralPerSide), 0); const until = Math.max(0, ...lk.map((p) => p.account.lockUntil.toNumber()));
+            return <tr key={a}><td className="mono"><a href={`https://explorer.solana.com/address/${a}?cluster=devnet`} target="_blank" rel="noreferrer">{short(a)}</a></td><td className="long">✓</td>
+              <td style={{ whiteSpace: "normal", maxWidth: 360 }}>{d ? <><span className="t2">{d.role} · {d.confidence}</span><div className="muted small">{d.evidence}</div></> : assess ? <span className="muted">No evidence in current assessment</span> : <span className="muted">Loading…</span>}</td>
+              <td className="right num">{fmtAmt(exp)}</td><td className="right num">{fmtAmt(rest)}</td><td className="right num">{fmtAmt(lc)}</td>
+              <td>{until ? <span className="badge watch">Committed until {new Date(until * 1000).toLocaleDateString()}</span> : <span className="muted">none</span>}</td></tr>; })}
+        </tbody></table>}
+        {assess?.devNotes?.map((n: string) => <div key={n} className="muted small">{n}</div>)}
+      </div>);
+  }
 
   function bookRow(o: Acc, s: "long" | "short") {
     const k = o.publicKey.toBase58(); const mine = !!owner && o.account.owner.equals(owner);
     return (
-      <div key={k} className={`r ${picked === k ? "sel" : ""}`} onClick={() => !mine && pickOrder(o)} title={mine ? "Your order" : "Click to take this order"}>
+      <div key={k} className="r" style={{ cursor: mine ? "default" : "pointer" }} onClick={() => { if (!mine) { setSide(s === "long" ? "short" : "long"); setMode("take"); setColl(String(tu(o.account.remaining))); } }} title={mine ? "Your order" : "Click to take this order"}>
         <span className={`num ${s}`}>{fmtAmt(tu(o.account.remaining), 4)}</span>
         <span className="right num">{o.account.limitPrice.isZero() ? "Any" : fmtPrice(fromPrice(o.account.limitPrice))}</span>
         <span className="right mono">{mine ? "You" : short(o.account.owner.toBase58())}</span>
