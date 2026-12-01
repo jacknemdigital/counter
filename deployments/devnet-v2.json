@@ -1,0 +1,197 @@
+{
+  "programId": "CShwrxef7YhBNt9fnxPFXSuqFwFcSawjgEoC3NA4GBLj",
+  "events": [
+    {
+      "at": "2026-12-01T21:54:23.264Z",
+      "event": "V2 config initialized (collateral = test-USDC, market creator = keeper)",
+      "config": "7TBMALCBfkwAwCAVNr67PF7TL8ku3RH7p9n81GmFWvPT",
+      "collateralMint": "GTarvd4g27QzYhnJjvagGTvrFHQuY5zQrkyUAKZxyPiv",
+      "marketCreator": "D1Nq6ej3kpi47ej25Hnee7jitSjEagrM9HSnBxNgWeLS",
+      "sig": "NPQbjoKk4BCBqeU7BPyL4jPek7tnjYB7ZnW67AtyQuiDpdFnFv2R5dFTSEJZKzCt6KvrhmjeFzfnYaLAxjaaPn6",
+      "explorer": "https://explorer.solana.com/tx/NPQbjoKk4BCBqeU7BPyL4jPek7tnjYB7ZnW67AtyQuiDpdFnFv2R5dFTSEJZKzCt6KvrhmjeFzfnYaLAxjaaPn6?cluster=devnet"
+    },
+    {
+      "at": "2026-12-01T21:54:31.965Z",
+      "event": "market created",
+      "symbol": "STONK",
+      "tokenMint": "6GmAFSYs4gk3FDao5FzzySQpPZaWsa4rUJHacpMpUNgx",
+      "market": "EX8y2KrQXX3XC1H8T45PoJSz4boLtYdAZiXBukPiJWdK",
+      "sig": "44hRxBiEBnZA6NcX9rwurEZPAnMGTPwwo94Y9mgSpPyLPatzjCAM7eeZB9NXqZKPmK4Qy8z1Kbfso4RxTcDUuxFA",
+      "explorer": "https://explorer.solana.com/tx/44hRxBiEBnZA6NcX9rwurEZPAnMGTPwwo94Y9mgSpPyLPatzjCAM7eeZB9NXqZKPmK4Qy8z1Kbfso4RxTcDUuxFA?cluster=devnet"
+    },
+    {
+      "at": "2026-12-01T21:54:32.902Z",
+      "event": "developer restrictions set",
+      "market": "EX8y2KrQXX3XC1H8T45PoJSz4boLtYdAZiXBukPiJWdK",
+      "restricted": [
+        "7MYgNbgaNTwUjb86EEwnDmi3Z7uuiwDkCX974vXbJ38X",
+        "5CEbueQnq1Ym2uSSx2xXds3jQAqT1BDnkA59RZobSPAG"
+      ],
+      "sig": "4DwzF2yMkRnBU3SXiCEotPvEc9Vex2UZXnFH929ViVE59EGzDSJfGTDowE8kURr4G4unWGHtBKVJqJmX7JVqmUGp",
+      "explorer": "https://explorer.solana.com/tx/4DwzF2yMkRnBU3SXiCEotPvEc9Vex2UZXnFH929ViVE59EGzDSJfGTDowE8kURr4G4unWGHtBKVJqJmX7JVqmUGp?cluster=devnet"
+    },
+    {
+      "at": "2026-12-01T21:55:02.306Z",
+      "event": "developer restrictions set",
+      "market": "EX8y2KrQXX3XC1H8T45PoJSz4boLtYdAZiXBukPiJWdK",
+      "restricted": [
+        "7MYgNbgaNTwUjb86EEwnDmi3Z7uuiwDkCX974vXbJ38X",
+        "5CEbueQnq1Ym2uSSx2xXds3jQAqT1BDnkA59RZobSPAG"
+      ],
+      "sig": "3zYTFGHa7dUnZRwpCyz7BVYLTR6FYzjEHn4qu7XpT82f83KAThyn49yoqXzYdjWCWKmTeytJJxszXw7HmRvQatUC",
+      "explorer": "https://explorer.solana.com/tx/3zYTFGHa7dUnZRwpCyz7BVYLTR6FYzjEHn4qu7XpT82f83KAThyn49yoqXzYdjWCWKmTeytJJxszXw7HmRvQatUC?cluster=devnet"
+    },
+    {
+      "at": "2026-12-01T21:55:03.279Z",
+      "event": "price update (LIVE geckoterminal-public, 16 pool(s), divergence 218 bps)",
+      "symbol": "STONK",
+      "usd": 0.040585443165829654,
+      "confBps": 218,
+      "sources": 16,
+      "sig": "Cu2ZbMYJbynwnyKSnR6vJGnUKmsR5NsD45ZwbYTrysYtLGKWeW8YviFvE9jvu5hfPSbu1EbtXK8tMTQpfpdmy8F",
+      "explorer": "https://explorer.solana.com/tx/Cu2ZbMYJbynwnyKSnR6vJGnUKmsR5NsD45ZwbYTrysYtLGKWeW8YviFvE9jvu5hfPSbu1EbtXK8tMTQpfpdmy8F?cluster=devnet"
+    },
+    {
+      "at": "2026-12-01T21:55:04.287Z",
+      "event": "deposit 200 test-USDC",
+      "wallet": "EeUSPqep6bg9cEZPVVGHSKjTQs7vWQSZWwdd6Becwjti",
+      "sig": "2d11vk6he2r9KU451Jc7D6YoHCvy3eTtFqF3qpDFToXRuPuX7oTcQiijZaogyWdCxY4PTf3X2H5Z6FBFeesX9x1f",
+      "explorer": "https://explorer.solana.com/tx/2d11vk6he2r9KU451Jc7D6YoHCvy3eTtFqF3qpDFToXRuPuX7oTcQiijZaogyWdCxY4PTf3X2H5Z6FBFeesX9x1f?cluster=devnet"
+    },
+    {
+      "at": "2026-12-01T21:55:05.175Z",
+      "event": "deposit 200 test-USDC",
+      "wallet": "3UiZv5WU55YFCKrr14wxM7Vd9hNpYzZXcAwTNJ58XbcT",
+      "sig": "33tfckzMbJvSf3ag6wKTptP8E4tjpL6DiDuyLWLtybEnUa9DWwKGioZ5k91nShm1apcm7KkYJEiB5CkE9fWDZw1F",
+      "explorer": "https://explorer.solana.com/tx/33tfckzMbJvSf3ag6wKTptP8E4tjpL6DiDuyLWLtybEnUa9DWwKGioZ5k91nShm1apcm7KkYJEiB5CkE9fWDZw1F?cluster=devnet"
+    },
+    {
+      "at": "2026-12-01T21:55:06.167Z",
+      "event": "deposit 200 test-USDC",
+      "wallet": "7zJW5CnTev82VH7CtVf79vYYM5Q8ZqJRqJKUzZ6rmUH8",
+      "sig": "2hSVvbMkK8peMDQ3edXYDKasAM1jmvhAy9uZ9EDod6Y4pGQLKonRk3eRJuJdPbnNiZmJVCKpLQhzHcGQVPz5nE4c",
+      "explorer": "https://explorer.solana.com/tx/2hSVvbMkK8peMDQ3edXYDKasAM1jmvhAy9uZ9EDod6Y4pGQLKonRk3eRJuJdPbnNiZmJVCKpLQhzHcGQVPz5nE4c?cluster=devnet"
+    },
+    {
+      "at": "2026-12-01T21:55:07.059Z",
+      "event": "deposit 200 test-USDC",
+      "wallet": "7MYgNbgaNTwUjb86EEwnDmi3Z7uuiwDkCX974vXbJ38X",
+      "sig": "3TXWSSxmCUyBFS3ysxF3HD39nkmxvKGEY6TXXrQnVzVEE5M4UimF8mxySQKoic7Ey6qjkyMEmsCHnStZvfeNz5md",
+      "explorer": "https://explorer.solana.com/tx/3TXWSSxmCUyBFS3ysxF3HD39nkmxvKGEY6TXXrQnVzVEE5M4UimF8mxySQKoic7Ey6qjkyMEmsCHnStZvfeNz5md?cluster=devnet"
+    },
+    {
+      "at": "2026-12-01T21:55:08.028Z",
+      "event": "A places LONG order (100)",
+      "wallet": "EeUSPqep6bg9cEZPVVGHSKjTQs7vWQSZWwdd6Becwjti",
+      "sig": "16KP2Yty77iGazn8qiWpNH6cgb89XgwRoE5X95tTiVwbBf712u2Hmuf8xvDqGhQJp3gwXkEA7eeooVfYnf1hf52",
+      "explorer": "https://explorer.solana.com/tx/16KP2Yty77iGazn8qiWpNH6cgb89XgwRoE5X95tTiVwbBf712u2Hmuf8xvDqGhQJp3gwXkEA7eeooVfYnf1hf52?cluster=devnet"
+    },
+    {
+      "at": "2026-12-01T21:55:08.859Z",
+      "event": "B takes it as SHORT (100): matched pair",
+      "wallet": "3UiZv5WU55YFCKrr14wxM7Vd9hNpYzZXcAwTNJ58XbcT",
+      "sig": "5ZLzaAbXscUqKJmv1C4cLrNa7oUBrQgwzLxq3sTyf9iTbuD3PiQWzRUHd51yhrLpB12XA4joJi7wfc4VZYumwR6W",
+      "explorer": "https://explorer.solana.com/tx/5ZLzaAbXscUqKJmv1C4cLrNa7oUBrQgwzLxq3sTyf9iTbuD3PiQWzRUHd51yhrLpB12XA4joJi7wfc4VZYumwR6W?cluster=devnet"
+    },
+    {
+      "at": "2026-12-01T21:55:13.872Z",
+      "event": "A lists LONG side for exit at mark",
+      "wallet": "EeUSPqep6bg9cEZPVVGHSKjTQs7vWQSZWwdd6Becwjti",
+      "sig": "5jTaR86jqVH6LZtpLUs35kG8wPzCkQzYQyMKKWa3vhahY4d8S7extA34DSsNVrcBCncvSnSUYvMXXcde4Jo7qs84",
+      "explorer": "https://explorer.solana.com/tx/5jTaR86jqVH6LZtpLUs35kG8wPzCkQzYQyMKKWa3vhahY4d8S7extA34DSsNVrcBCncvSnSUYvMXXcde4Jo7qs84?cluster=devnet"
+    },
+    {
+      "at": "2026-12-01T21:55:14.770Z",
+      "event": "C takes A's long at mark (B's short unchanged)",
+      "wallet": "7zJW5CnTev82VH7CtVf79vYYM5Q8ZqJRqJKUzZ6rmUH8",
+      "sig": "5A8XsMhR1iLX3Pgjw8orRzbS6AUWKia6EUMBuUHtgRWvQEmWvMN8oTiMioqGqHehxk7Us7rGkLufcbhgEG5F21Ks",
+      "explorer": "https://explorer.solana.com/tx/5A8XsMhR1iLX3Pgjw8orRzbS6AUWKia6EUMBuUHtgRWvQEmWvMN8oTiMioqGqHehxk7Us7rGkLufcbhgEG5F21Ks?cluster=devnet"
+    },
+    {
+      "at": "2026-12-01T21:55:15.732Z",
+      "event": "B splits 40 off position #1",
+      "wallet": "3UiZv5WU55YFCKrr14wxM7Vd9hNpYzZXcAwTNJ58XbcT",
+      "sig": "5CQ7kEMqXEQghoEyQkvPZK6MSouMVrH1GzYXFr5jaNc6HytBAZhc3XYokzsGsBD7nvp7o2DHUMUdw1EQiftdak47",
+      "explorer": "https://explorer.solana.com/tx/5CQ7kEMqXEQghoEyQkvPZK6MSouMVrH1GzYXFr5jaNc6HytBAZhc3XYokzsGsBD7nvp7o2DHUMUdw1EQiftdak47?cluster=devnet"
+    },
+    {
+      "at": "2026-12-01T21:55:16.700Z",
+      "event": "B lists the 40 SHORT for exit",
+      "wallet": "3UiZv5WU55YFCKrr14wxM7Vd9hNpYzZXcAwTNJ58XbcT",
+      "sig": "4PKpuJhJc4GNprwZyG3kMnabtDDy77vijcr5czwkR7BP3x911izc91TBmHBDxvwNbb53iGxfM4e6N3DnHB819MTz",
+      "explorer": "https://explorer.solana.com/tx/4PKpuJhJc4GNprwZyG3kMnabtDDy77vijcr5czwkR7BP3x911izc91TBmHBDxvwNbb53iGxfM4e6N3DnHB819MTz?cluster=devnet"
+    },
+    {
+      "at": "2026-12-01T21:55:17.755Z",
+      "event": "DEVELOPER buys a SHORT side (failed on-chain as expected)",
+      "sig": "4QYg6oFtqLV5mxrcfujDMBCeDTHgaViFXFCLqZwxEyDgHCKEb4eGhD5nmxP8dXSsQg9mKEN6LSLviCbGU9kw2zmf",
+      "error": "Program log: AnchorError thrown in programs/longtail/src/lib.rs:395. Error Code: DeveloperShortForbidden. Error Number: 6009. Error Message: Identified developer wallets cannot take short exposure on their own token.",
+      "explorer": "https://explorer.solana.com/tx/4QYg6oFtqLV5mxrcfujDMBCeDTHgaViFXFCLqZwxEyDgHCKEb4eGhD5nmxP8dXSsQg9mKEN6LSLviCbGU9kw2zmf?cluster=devnet"
+    },
+    {
+      "at": "2026-12-01T21:55:18.674Z",
+      "event": "A buys B's 40 short at mark (partial exit for B)",
+      "wallet": "EeUSPqep6bg9cEZPVVGHSKjTQs7vWQSZWwdd6Becwjti",
+      "sig": "E6tzUw4Nc4CSsv3r3ceNHZgKeVhUREpVHnFpvhoeR1yCpyuNAv4BNucQyxT4P5wsQDvuFeBDMs3mGt1W48HiBGt",
+      "explorer": "https://explorer.solana.com/tx/E6tzUw4Nc4CSsv3r3ceNHZgKeVhUREpVHnFpvhoeR1yCpyuNAv4BNucQyxT4P5wsQDvuFeBDMs3mGt1W48HiBGt?cluster=devnet"
+    },
+    {
+      "at": "2026-12-01T21:55:19.687Z",
+      "event": "DEVELOPER places LONG order (50)",
+      "wallet": "7MYgNbgaNTwUjb86EEwnDmi3Z7uuiwDkCX974vXbJ38X",
+      "sig": "3x46Bn9PmTFfJryFfgh58k8s5nYa7PQSEBKRDSND4cfuSxnE6wu9HdUxTZ1NyYwRnoMSVN7kUkEyAjoNZv11JW1F",
+      "explorer": "https://explorer.solana.com/tx/3x46Bn9PmTFfJryFfgh58k8s5nYa7PQSEBKRDSND4cfuSxnE6wu9HdUxTZ1NyYwRnoMSVN7kUkEyAjoNZv11JW1F?cluster=devnet"
+    },
+    {
+      "at": "2026-12-01T21:55:20.549Z",
+      "event": "B takes DEVELOPER's long as SHORT (50)",
+      "wallet": "3UiZv5WU55YFCKrr14wxM7Vd9hNpYzZXcAwTNJ58XbcT",
+      "sig": "2HHKYStquE5uuv5jWQwugYuh9mbeR9jkCyzwzBY7v3Njk53amooYYnPakXd2qAKAVFZymUfzGrXW36u7KfcZ3F73",
+      "explorer": "https://explorer.solana.com/tx/2HHKYStquE5uuv5jWQwugYuh9mbeR9jkCyzwzBY7v3Njk53amooYYnPakXd2qAKAVFZymUfzGrXW36u7KfcZ3F73?cluster=devnet"
+    },
+    {
+      "at": "2026-12-01T21:55:21.629Z",
+      "event": "DEVELOPER commits long collateral for 7 days",
+      "wallet": "7MYgNbgaNTwUjb86EEwnDmi3Z7uuiwDkCX974vXbJ38X",
+      "sig": "2KFgX3c9sefyLp34R9Y3vFwL8szmBNDnYEo7aVoxpLfHvEc3wdqJneWYh7AUFrpn1ykMCWGsmUgLYaZomCSpwqsq",
+      "explorer": "https://explorer.solana.com/tx/2KFgX3c9sefyLp34R9Y3vFwL8szmBNDnYEo7aVoxpLfHvEc3wdqJneWYh7AUFrpn1ykMCWGsmUgLYaZomCSpwqsq?cluster=devnet"
+    },
+    {
+      "at": "2026-12-01T21:55:22.518Z",
+      "event": "DEVELOPER closes committed long early (failed on-chain as expected)",
+      "sig": "4ePognL3tfTPS4FWsPM7regmday7KnRgSK8Cv8gPFrAUUdUom9MAvSWrQN1UJe7YPN1QDSGbM992LDVfQtr82WLp",
+      "error": "Program log: AnchorError thrown in programs/longtail/src/lib.rs:328. Error Code: LockActive. Error Number: 6020. Error Message: Long is under a voluntary commitment lock.",
+      "explorer": "https://explorer.solana.com/tx/4ePognL3tfTPS4FWsPM7regmday7KnRgSK8Cv8gPFrAUUdUom9MAvSWrQN1UJe7YPN1QDSGbM992LDVfQtr82WLp?cluster=devnet"
+    },
+    {
+      "at": "2026-12-01T21:55:23.481Z",
+      "event": "DEVELOPER SHORT order (failed on-chain as expected)",
+      "sig": "3VPqaksj9yG4X9CoQnA2WXsYzbzSGBTbFWTnDvD2RwDWRTfumDFVGoJuyvroBkMAEukUCBjp96HEnwbocrXvhU6F",
+      "error": "Program log: AnchorError thrown in programs/longtail/src/lib.rs:207. Error Code: DeveloperShortForbidden. Error Number: 6009. Error Message: Identified developer wallets cannot take short exposure on their own token.",
+      "explorer": "https://explorer.solana.com/tx/3VPqaksj9yG4X9CoQnA2WXsYzbzSGBTbFWTnDvD2RwDWRTfumDFVGoJuyvroBkMAEukUCBjp96HEnwbocrXvhU6F?cluster=devnet"
+    },
+    {
+      "at": "2026-12-01T21:55:23.786Z",
+      "event": "V2 demo complete: vault == sum of user balances, protocol contributed 0",
+      "balances": {
+        "A": {
+          "free": 160,
+          "locked": 40
+        },
+        "B": {
+          "free": 90,
+          "locked": 110
+        },
+        "C": {
+          "free": 100,
+          "locked": 100
+        },
+        "DEV": {
+          "free": 150,
+          "locked": 50
+        }
+      },
+      "vault": 800
+    }
+  ]
+}
