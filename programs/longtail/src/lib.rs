@@ -463,6 +463,12 @@ pub struct InitializeMarket<'info> {
         token::mint = collateral_mint, token::authority = market
     )]
     pub vault: Account<'info, TokenAccount>,
+    /// Market creation is gated to the program's upgrade authority so nobody can
+    /// squat a token's canonical market PDA with a malicious oracle authority.
+    #[account(constraint = program.programdata_address()? == Some(program_data.key()) @ ErrorCode::Unauthorized)]
+    pub program: Program<'info, crate::program::Longtail>,
+    #[account(constraint = program_data.upgrade_authority_address == Some(authority.key()) @ ErrorCode::Unauthorized)]
+    pub program_data: Account<'info, ProgramData>,
     pub token_program: Program<'info, Token>,
     pub system_program: Program<'info, System>,
 }

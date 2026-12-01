@@ -16,6 +16,7 @@ describe("longtail", () => {
   const conn = provider.connection;
   const admin = (provider.wallet as anchor.Wallet).payer;
   const P = pdas(program.programId);
+  const programData = PublicKey.findProgramAddressSync([program.programId.toBuffer()], new PublicKey("BPFLoaderUpgradeab1e11111111111111111111111"))[0];
 
   let usdc: PublicKey;
   const oracle = Keypair.generate();
@@ -45,7 +46,7 @@ describe("longtail", () => {
     const tokenMint = Keypair.generate().publicKey; // reference token id (mainnet mint in prod)
     const market = P.market(tokenMint, usdc);
     await program.methods.initializeMarket(params(tokenMint, o))
-      .accountsPartial({ authority: admin.publicKey, market, collateralMint: usdc, vault: P.vault(market) })
+      .accountsPartial({ authority: admin.publicKey, market, collateralMint: usdc, vault: P.vault(market), programData })
       .rpc();
     return market;
   }
@@ -256,6 +257,14 @@ describe("longtail", () => {
     expect(usd((await user(s, A)).free)).to.eq(100 - 10);
     expect(usd((await user(s, B)).free)).to.eq(100);
     await checkConservation(s);
+  });
+
+  it("only the upgrade authority can create markets (no PDA squatting)", async () => {
+    const tokenMint = Keypair.generate().publicKey;
+    const market = P.market(tokenMint, usdc);
+    await expectErr(program.methods.initializeMarket({ ...params(tokenMint), oracleAuthority: EVE.publicKey })
+      .accountsPartial({ authority: EVE.publicKey, market, collateralMint: usdc, vault: P.vault(market), programData })
+      .signers([EVE]).rpc(), "Unauthorized");
   });
 
   it("markets are isolated; users cannot withdraw others' collateral", async () => {

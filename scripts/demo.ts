@@ -26,6 +26,7 @@ const admin = Keypair.fromSecretKey(Uint8Array.from(JSON.parse(fs.readFileSync(p
 const provider = new anchor.AnchorProvider(conn, new anchor.Wallet(admin), { commitment: "confirmed" });
 const program = new anchor.Program<Longtail>(idl as any, provider);
 const P = pdas(program.programId);
+const programData = PublicKey.findProgramAddressSync([program.programId.toBuffer()], new PublicKey("BPFLoaderUpgradeab1e11111111111111111111111"))[0];
 const explorer = (sig: string) => (CLUSTER === "devnet" ? `https://explorer.solana.com/tx/${sig}?cluster=devnet` : sig);
 
 function loadKey(name: string): Keypair {
@@ -74,7 +75,7 @@ async function createMarket(file: string, extraRestricted: PublicKey[] = []) {
       minCollateral: new BN(L.minCollateralUsdc * USDC), maxOrderCollateral: new BN(L.maxOrderCollateralUsdc * USDC),
       maxOpenInterest: new BN(L.maxOpenInterestUsdc * USDC), maxStalenessSecs: new BN(L.maxStalenessSecs),
       maxPriceMoveBps: L.maxPriceMoveBps, refundAfterSecs: new BN(L.refundAfterSecs),
-    }).accountsPartial({ authority: admin.publicKey, market, collateralMint: usdc, vault: P.vault(market) }).rpc();
+    }).accountsPartial({ authority: admin.publicKey, market, collateralMint: usdc, vault: P.vault(market), programData }).rpc();
     log("market created", { symbol: cfg.symbol, tokenMint: cfg.tokenMint, market: market.toBase58(), sig });
   }
   const restricted = [...extraRestricted.map((k) => k.toBase58()), ...cfg.restricted].slice(0, 8).map((s: string) => new PublicKey(s));
