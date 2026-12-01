@@ -1,0 +1,8 @@
+body { font-family: system-ui, sans-serif; margin: 0; padding: 16px; max-width: 1000px; margin: 0 auto; color: #111; background: #fafafa; }
+section { border: 1px solid #ccc; background: #fff; padding: 12px; margin: 12px 0; }
+h1, h2 { margin: 0 0 8px; } h2 { font-size: 16px; }
+table { border-collapse: collapse; width: 100%; font-size: 13px; } td, th { border-bottom: 1px solid #eee; padding: 4px; text-align: left; }
+input, select, button { font: inherit; padding: 4px 6px; margin: 2px; } input { width: 150px; }
+.warn { background: #fff3cd; padding: 6px; margin: 6px 0; } .err { background: #f8d7da; padding: 6px; margin: 6px 0; word-break: break-word; }
+.ok { background: #d1e7dd; padding: 6px; margin: 6px 0; word-break: break-word; } .muted { color: #666; font-size: 12px; }
+.cols { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; } @media (max-width: 700px) { .cols { grid-template-columns: 1fr; } }

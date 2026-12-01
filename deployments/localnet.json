@@ -1,0 +1,10 @@
+{
+  "programId": "39u7rnDLLzYiB18zLGWYC5vrSq1My6aDNDwZEecyriEf",
+  "events": [
+    {
+      "at": "2026-12-01T20:40:24.432Z",
+      "event": "test-USDC mint created",
+      "mint": "884WvCNj3z3sBYYFiaquneAMiCkinQoguKkL1K35zDcM"
+    }
+  ]
+}
