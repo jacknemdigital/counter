@@ -5,7 +5,8 @@
   "scripts": {
     "test": "anchor test --validator legacy",
     "assess": "ts-node intel/src/cli.ts",
-    "demo": "ts-node scripts/demo.ts"
+    "demo": "ts-node scripts/demo.ts",
+    "test:intel": "ts-mocha -p ./tsconfig.json intel/test/*.ts"
   },
   "dependencies": {
     "@anchor-lang/core": "1.2.2",

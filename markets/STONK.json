@@ -1,0 +1,50 @@
+{
+  "version": 1,
+  "generatedAt": "2026-12-01T20:30:01.255Z",
+  "source": "geckoterminal-public",
+  "tokenMint": "6GmAFSYs4gk3FDao5FzzySQpPZaWsa4rUJHacpMpUNgx",
+  "name": "STONK",
+  "symbol": "STONK",
+  "assessment": {
+    "eligible": true,
+    "reasons": [],
+    "warnings": [],
+    "limits": {
+      "leverageBps": 10000,
+      "minCollateralUsdc": 1,
+      "maxOrderCollateralUsdc": 5000,
+      "maxOpenInterestUsdc": 50000,
+      "maxStalenessSecs": 900,
+      "maxPriceMoveBps": 2679,
+      "refundAfterSecs": 604800
+    },
+    "metrics": {
+      "priceUsd": 0.04152926051,
+      "marketCapUsd": 31867677.0194333,
+      "marketCapIsFdv": false,
+      "liquidityUsd": 3181674.7527999994,
+      "volume24hUsd": 9866287.94548283,
+      "poolCount": 20,
+      "topPool": "zxTpi4BtaWX3mgdAPoezkMD1hxx8CdeCfrqXMWvSCLX",
+      "topPoolAgeDays": 111.40163194444445,
+      "candles": 168,
+      "lastCandleAgeSec": 1801,
+      "dailyVol": 0.08929900580804694,
+      "poolDivergence": 0.015379146790684233
+    }
+  },
+  "developers": [
+    {
+      "address": "5CEbueQnq1Ym2uSSx2xXds3jQAqT1BDnkA59RZobSPAG",
+      "role": "metadata update authority",
+      "confidence": "confirmed",
+      "evidence": "Metaplex metadata 6nravufQrcyTLoC4SFNNHKXafdoojeSPtnUVHX5zP6i3"
+    }
+  ],
+  "restricted": [
+    "5CEbueQnq1Ym2uSSx2xXds3jQAqT1BDnkA59RZobSPAG"
+  ],
+  "devNotes": [
+    "creation tx not reached within 3000 signatures; deployer unidentified"
+  ]
+}

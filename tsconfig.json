@@ -9,5 +9,5 @@
     "strict": false,
     "skipLibCheck": true
   },
-  "include": ["tests", "scripts", "intel/src", "target/types"]
+  "include": ["tests", "scripts", "intel/src", "intel/test", "target/types"]
 }
