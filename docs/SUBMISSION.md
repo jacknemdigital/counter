@@ -37,7 +37,7 @@ Testing:
 - Devnet test-USDC only. Not audited.
 
 ## Links
-- Repo: `<GitHub URL>`
+- Repo: https://github.com/jacknemdigital/counter
 - Demo video: `<URL>`
 - Live app: `<URL>`
 - Evidence: `deployments/devnet.json`
