@@ -229,6 +229,62 @@
       "event": "authority unpaused market after review",
       "sig": "3NEDbirmagQ3ohtVsBp5uRgZKa5rU5BxogPcBqLGvkSua9AH2sdjtckZD2cSwTjVANbqJLBay4GokHFLUBEVkmn8",
       "explorer": "https://explorer.solana.com/tx/3NEDbirmagQ3ohtVsBp5uRgZKa5rU5BxogPcBqLGvkSua9AH2sdjtckZD2cSwTjVANbqJLBay4GokHFLUBEVkmn8?cluster=devnet"
+    },
+    {
+      "at": "2026-12-01T20:49:29.165Z",
+      "event": "oracle authority moved to keeper",
+      "market": "GUwYvMTpYE9C2fzXobNGXTz4j5qwUNGUTYT98RQdcjdn",
+      "keeper": "D1Nq6ej3kpi47ej25Hnee7jitSjEagrM9HSnBxNgWeLS",
+      "sig": "3dCfkn99Daqp8adm3DBVMM2EUgkk2ZoV38EFuiAb8Y9qXxf2GjuNBD9HNgdkSZ7LuqRF7TXymKSqMEb7aSzxBJnF",
+      "explorer": "https://explorer.solana.com/tx/3dCfkn99Daqp8adm3DBVMM2EUgkk2ZoV38EFuiAb8Y9qXxf2GjuNBD9HNgdkSZ7LuqRF7TXymKSqMEb7aSzxBJnF?cluster=devnet"
+    },
+    {
+      "at": "2026-12-01T20:49:33.994Z",
+      "event": "price update (LIVE geckoterminal-public)",
+      "symbol": "STONK",
+      "usd": 0.04351130254,
+      "sig": "59uJYC2Un8m9kY4tFqD11McqxC2m7S15AZW8GKFTysUE5Goo2d4Ewez1nWfwfXqiWEXJ6ZJoQozcmFdvttFJGJrX",
+      "explorer": "https://explorer.solana.com/tx/59uJYC2Un8m9kY4tFqD11McqxC2m7S15AZW8GKFTysUE5Goo2d4Ewez1nWfwfXqiWEXJ6ZJoQozcmFdvttFJGJrX?cluster=devnet"
+    },
+    {
+      "at": "2026-12-01T20:49:36.762Z",
+      "event": "oracle authority moved to keeper",
+      "market": "2NHYdDSK2hkSE85ik9PKUMu55mar4zVtLCNpYDvFyGLd",
+      "keeper": "D1Nq6ej3kpi47ej25Hnee7jitSjEagrM9HSnBxNgWeLS",
+      "sig": "4oLXydLVtiSdMRrdNLHjSaatzTZHKdQ1ZLTKX2waqh6QpZNAXJ1ufaLP64pw2szYzZwYWw7tqLMTGTfp9iSvM5KU",
+      "explorer": "https://explorer.solana.com/tx/4oLXydLVtiSdMRrdNLHjSaatzTZHKdQ1ZLTKX2waqh6QpZNAXJ1ufaLP64pw2szYzZwYWw7tqLMTGTfp9iSvM5KU?cluster=devnet"
+    },
+    {
+      "at": "2026-12-01T20:49:41.676Z",
+      "event": "price update (LIVE geckoterminal-public)",
+      "symbol": "CLAUDIA",
+      "usd": 0.01479732564,
+      "sig": "387HwsNoRwwtjtM4a2WArX5CVZZXaDYCWzWp4Z2GTADaqXTdmyx8hKBXj8EhvsGfdXSVVBjaLEV7N6sYiQsKZgJD",
+      "explorer": "https://explorer.solana.com/tx/387HwsNoRwwtjtM4a2WArX5CVZZXaDYCWzWp4Z2GTADaqXTdmyx8hKBXj8EhvsGfdXSVVBjaLEV7N6sYiQsKZgJD?cluster=devnet"
+    },
+    {
+      "at": "2026-12-01T20:51:04.927Z",
+      "event": "keeper funded (0.3 SOL)",
+      "sig": "37bmGCQKDGELstMdcPWFnWEoi46r1csFjJchGLKTitrg24DKWaXkkWyHxmnAamwVyRGQodgoX56ysDkuqa238pFo",
+      "explorer": "https://explorer.solana.com/tx/37bmGCQKDGELstMdcPWFnWEoi46r1csFjJchGLKTitrg24DKWaXkkWyHxmnAamwVyRGQodgoX56ysDkuqa238pFo?cluster=devnet"
+    },
+    {
+      "at": "2026-12-01T20:51:04.928Z",
+      "event": "test-USDC mint authority moved to keeper",
+      "sig": "4cobaFJJLxHyDCVjcAd1NDBv55t6xGwmoW3M8XasDD6QCNJ5LYodaEbJXjHYY6LL4WFuU2Zung1kz6632P3FDtkT",
+      "explorer": "https://explorer.solana.com/tx/4cobaFJJLxHyDCVjcAd1NDBv55t6xGwmoW3M8XasDD6QCNJ5LYodaEbJXjHYY6LL4WFuU2Zung1kz6632P3FDtkT?cluster=devnet"
+    },
+    {
+      "at": "2026-12-01T20:51:04.928Z",
+      "event": "web app (public mode) keeper price push STONK",
+      "sig": "5bWcAFAxwY5u3UF6iKYKX5qiiaYJkeagqYUHu9ijJiLbpQc37JRH2ZaazNgXePazFfSzCWQdbnyKE5G8rZP841g6",
+      "explorer": "https://explorer.solana.com/tx/5bWcAFAxwY5u3UF6iKYKX5qiiaYJkeagqYUHu9ijJiLbpQc37JRH2ZaazNgXePazFfSzCWQdbnyKE5G8rZP841g6?cluster=devnet"
     }
-  ]
+  ],
+  "keeper": "D1Nq6ej3kpi47ej25Hnee7jitSjEagrM9HSnBxNgWeLS",
+  "testUsdcMint": "GTarvd4g27QzYhnJjvagGTvrFHQuY5zQrkyUAKZxyPiv",
+  "markets": {
+    "STONK": "GUwYvMTpYE9C2fzXobNGXTz4j5qwUNGUTYT98RQdcjdn",
+    "CLAUDIA": "2NHYdDSK2hkSE85ik9PKUMu55mar4zVtLCNpYDvFyGLd"
+  }
 }

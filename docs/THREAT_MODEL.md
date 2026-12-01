@@ -15,6 +15,6 @@
 | 11 | Counterparty forced out early | **By design (MVP)**: either side can settle the pair at the current price; documented. |
 | 12 | Upgrade authority upgrades the program maliciously | **Open (devnet).** Single operator key. |
 | 13 | Rounding | Payout delta truncates toward zero; short gets exact remainder ⇒ conservation exact. |
-| 14 | Operator key in the web app server | **Devnet only**; used for market creation, price pushes and faucet. Never hold real value with it. |
+| 14 | Key held by the web app server | **Mitigated:** the public app holds only the keeper key (oracle + test-USDC mint authority), not the upgrade authority. Market creation is disabled unless `ENABLE_CREATE_MARKET=true` (local operator only). The faucet mints test-USDC only, once per wallet. A compromised keeper could still post false prices (see #1). Devnet only. |
 
 Not audited. Not for real funds.

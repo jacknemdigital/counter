@@ -18,7 +18,7 @@ const HEADERS: Record<string, string> = { accept: "application/json" };
 if (PRO) HEADERS["x-cg-pro-api-key"] = PRO;
 else if (DEMO) HEADERS["x-cg-demo-api-key"] = DEMO;
 const MIN_GAP_MS = PRO ? 150 : 2100;
-const CACHE_DIR = process.env.CG_CACHE_DIR || path.join(process.cwd(), ".cache", "cg");
+const CACHE_DIR = process.env.CG_CACHE_DIR || (process.env.VERCEL ? "/tmp/cg" : path.join(process.cwd(), ".cache", "cg"));
 
 let last = 0;
 async function throttle() {
@@ -42,8 +42,10 @@ export async function cgGet(p: string, ttlSec = 60): Promise<any> {
     if (res.status === 404) return null;
     if (!res.ok) throw new Error(`CoinGecko ${res.status} for ${p}`);
     const json = await res.json();
-    fs.mkdirSync(CACHE_DIR, { recursive: true });
-    fs.writeFileSync(file, JSON.stringify(json));
+    try { // best effort: serverless hosts may have a read-only filesystem
+      fs.mkdirSync(CACHE_DIR, { recursive: true });
+      fs.writeFileSync(file, JSON.stringify(json));
+    } catch {}
     return json;
   }
   throw new Error(`CoinGecko rate limited for ${p}`);

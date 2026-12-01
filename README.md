@@ -23,27 +23,41 @@ A goes long and B goes short, 100 test-USDC each, so 200 is escrowed. If the pri
 | `app/` | minimal Next.js UI |
 | `docs/` | architecture, interfaces, threat model, status, demo script |
 
-## Run locally
+## Setup
+Prerequisites: Rust, Solana CLI (Agave 4.x), Anchor 1.2.2 (via `avm`), Node 22.
 ```bash
-# prerequisites: Rust, Solana CLI (Agave 4.x), Anchor 1.2.2 (avm), Node 22
 npm install
-npm test                                  # anchor test --validator legacy (10 tests)
-npm run test:intel                        # eligibility fixtures
-cargo test -p longtail --lib              # payout math
+npm test                                  # anchor test --validator legacy: 10 integration/adversarial tests
+cargo test -p longtail --lib              # payout math (2)
+npm run test:intel                        # eligibility fixtures (6)
 
-npm run assess -- discover 10             # find long-tail candidates via CoinGecko
-npm run assess -- <MINT> --write          # assess + write markets/<SYMBOL>.json
+npm run assess -- discover 10             # list long-tail candidates from CoinGecko
+npm run assess -- <MINT> --write          # assess a token, write markets/<SYMBOL>.json
 
+# local end-to-end demo
 solana-test-validator --reset --upgradeable-program $(solana-keygen pubkey target/deploy/longtail-keypair.json) target/deploy/longtail.so ~/.config/solana/id.json
-npm run demo -- full-demo markets/STONK.json   # full lifecycle with 3 test wallets
+npm run demo -- full-demo markets/STONK.json
 ```
-Optional: `COINGECKO_PRO_API_KEY` or `COINGECKO_DEMO_API_KEY`. Without a key, the public GeckoTerminal endpoint is used.
+Devnet: `CLUSTER_URL=https://api.devnet.solana.com npm run demo -- <create-market|push-price|full-demo|dev-reject-evidence|show|unpause|set-oracle> markets/X.json`.
+Optional: `COINGECKO_PRO_API_KEY` or `COINGECKO_DEMO_API_KEY`. Without a key, the public GeckoTerminal endpoint (CoinGecko's on-chain API) is used.
+
+## Web app (`app/`)
+```bash
+cd app && npm install
+cp .env.example .env.local   # fill KEEPER_KEYPAIR (devnet keeper secret); public values are prefilled
+npm run dev                  # http://localhost:3000
+```
+**Public deployment (e.g. Vercel):** Root Directory `app` (the app imports `../intel`, so keep "include files outside root directory" enabled). Set `NEXT_PUBLIC_CLUSTER_URL`, `NEXT_PUBLIC_PROGRAM_ID`, `NEXT_PUBLIC_USDC_MINT` and the server-only `KEEPER_KEYPAIR`. **Do not set `OPERATOR_KEYPAIR` or `ENABLE_CREATE_MARKET` on a public host.** Market creation then returns "disabled", the faucet mints test-USDC only (no SOL, once per wallet), and the keeper key can only post prices and mint test-USDC. It cannot upgrade the program, change market parameters or touch user funds. Private keys are read only inside API routes and are never in `NEXT_PUBLIC_*` variables or the client bundle.
+
+Manual browser test steps: [docs/TESTING_UI.md](docs/TESTING_UI.md). Demo script: [docs/DEMO.md](docs/DEMO.md).
 
 ## Devnet deployment (live)
 | Item | Address / tx |
 |---|---|
 | Program | [`39u7rnDLLzYiB18zLGWYC5vrSq1My6aDNDwZEecyriEf`](https://explorer.solana.com/address/39u7rnDLLzYiB18zLGWYC5vrSq1My6aDNDwZEecyriEf?cluster=devnet) ([deploy tx](https://explorer.solana.com/tx/2FT2ECodd8VVo2rwJsWDWBS5YXqeANbwm2wo9QekXcXAn4cahJ443B2xHNDoQbT3KnU8xKztnA64i2wdSrDGnees?cluster=devnet)) |
 | test-USDC mint (NOT real USDC) | [`GTarvd4g27QzYhnJjvagGTvrFHQuY5zQrkyUAKZxyPiv`](https://explorer.solana.com/address/GTarvd4g27QzYhnJjvagGTvrFHQuY5zQrkyUAKZxyPiv?cluster=devnet) |
+| Upgrade / market authority | `HYo4TrAv19Qtdp8Vq8iCHGbm9YZPfiwjxUnH1N5UTUeA` (operator, kept offline from the web app) |
+| Keeper (oracle + test-USDC mint authority) | [`D1Nq6ej3kpi47ej25Hnee7jitSjEagrM9HSnBxNgWeLS`](https://explorer.solana.com/address/D1Nq6ej3kpi47ej25Hnee7jitSjEagrM9HSnBxNgWeLS?cluster=devnet) |
 | STONK market | [`GUwYvMTpYE9C2fzXobNGXTz4j5qwUNGUTYT98RQdcjdn`](https://explorer.solana.com/address/GUwYvMTpYE9C2fzXobNGXTz4j5qwUNGUTYT98RQdcjdn?cluster=devnet) |
 | CLAUDIA market | [`2NHYdDSK2hkSE85ik9PKUMu55mar4zVtLCNpYDvFyGLd`](https://explorer.solana.com/address/2NHYdDSK2hkSE85ik9PKUMu55mar4zVtLCNpYDvFyGLd?cluster=devnet) |
 | A long ⇄ B short matched | [fill tx](https://explorer.solana.com/tx/41qxyYT8nFjARzQXrBQ4Cism5ABmiERLwCi2ZHdJ2YFVm7AvcqpssddUVqU6sAUyRuNp39EdRGXjf7nm6GbbmkoE?cluster=devnet) |
@@ -60,7 +74,7 @@ Every signature from the run is in [`deployments/devnet.json`](deployments/devne
 - **Prices come from a trusted, disclosed updater** that relays CoinGecko data. It checks divergence and has a circuit breaker, but it is not manipulation-proof or trustless.
 - Developer identification is address-based. **Anonymous wallets can bypass it.** We do not claim that every developer is prevented from shorting.
 - Either counterparty can close the pair at any time, which closes the other side too.
-- The operator key (upgrade, market and oracle authority) is a single devnet key. The market authority cannot move user funds. If the oracle goes silent, or a pause lasts longer than the refund window (at most 30 days), anyone can unwind positions at entry.
+- A single operator key holds the upgrade and market authority, and a separate keeper key holds the oracle and test-USDC mint authority. Neither has any instruction that moves user funds. If the oracle goes silent, or a pause lasts longer than the refund window (at most 30 days), anyone can unwind positions at entry.
 - See [docs/THREAT_MODEL.md](docs/THREAT_MODEL.md).
 
 ## Attribution

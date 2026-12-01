@@ -25,6 +25,10 @@ const KEYS = path.join(process.cwd(), "keys", CLUSTER);
 const DEPLOY_LOG = path.join(process.cwd(), "deployments", `${CLUSTER}.json`);
 const conn = new Connection(URL, "confirmed");
 const admin = Keypair.fromSecretKey(Uint8Array.from(JSON.parse(fs.readFileSync(path.join(os.homedir(), ".config/solana/id.json"), "utf8"))));
+// Keeper = oracle authority + test-USDC mint authority. Kept separate from the upgrade authority so the
+// public web app never holds the upgrade key. Defaults to keys/<cluster>/keeper.json if present, else admin.
+const KEEPER_FILE = process.env.KEEPER_KEYPAIR || path.join(KEYS, "keeper.json");
+const keeper = fs.existsSync(KEEPER_FILE) ? Keypair.fromSecretKey(Uint8Array.from(JSON.parse(fs.readFileSync(KEEPER_FILE, "utf8")))) : admin;
 const provider = new anchor.AnchorProvider(conn, new anchor.Wallet(admin), { commitment: "confirmed" });
 const program = new anchor.Program<Longtail>(idl as any, provider);
 const P = pdas(program.programId);
@@ -73,7 +77,7 @@ async function createMarket(file: string, extraRestricted: PublicKey[] = []) {
   const L = a.limits;
   if (!(await conn.getAccountInfo(market))) {
     const sig = await program.methods.initializeMarket({
-      tokenMint: new PublicKey(cfg.tokenMint), oracleAuthority: admin.publicKey, leverageBps: L.leverageBps,
+      tokenMint: new PublicKey(cfg.tokenMint), oracleAuthority: keeper.publicKey, leverageBps: L.leverageBps,
       minCollateral: new BN(L.minCollateralUsdc * USDC), maxOrderCollateral: new BN(L.maxOrderCollateralUsdc * USDC),
       maxOpenInterest: new BN(L.maxOpenInterestUsdc * USDC), maxStalenessSecs: new BN(L.maxStalenessSecs),
       maxPriceMoveBps: L.maxPriceMoveBps, refundAfterSecs: new BN(L.refundAfterSecs),
@@ -99,7 +103,7 @@ async function pushPrice(file: string, simulated?: number) {
     if (div > 0.05) throw new Error(`token vs deepest-pool price divergence ${(div * 100).toFixed(1)}%; refusing to update`);
     usd = t.priceUsd; source = `LIVE ${CG_SOURCE}`;
   }
-  const sig = await program.methods.updatePrice(toPrice(usd)).accountsPartial({ oracleAuthority: admin.publicKey, market }).rpc();
+  const sig = await program.methods.updatePrice(toPrice(usd)).accountsPartial({ oracleAuthority: keeper.publicKey, market }).signers([keeper]).rpc();
   log(`price update (${source})`, { symbol: cfg.symbol, usd, sig });
   const m = await program.account.market.fetch(market);
   if (m.paused) console.log("  ! market paused by circuit breaker");
@@ -111,7 +115,7 @@ async function fund(k: Keypair, usdc: PublicKey, usdcAmt: number) {
     await sendAndConfirmTransaction(conn, new Transaction().add(SystemProgram.transfer({ fromPubkey: admin.publicKey, toPubkey: k.publicKey, lamports: 0.1 * LAMPORTS_PER_SOL })), [admin]);
   }
   const ata = await getOrCreateAssociatedTokenAccount(conn, admin, usdc, k.publicKey);
-  if (Number(ata.amount) < usdcAmt * USDC) await mintTo(conn, admin, usdc, ata.address, admin, usdcAmt * USDC);
+  if (Number(ata.amount) < usdcAmt * USDC) await mintTo(conn, admin, usdc, ata.address, keeper, usdcAmt * USDC);
   return ata.address;
 }
 
@@ -240,6 +244,13 @@ async function show(file: string) {
   else if (cmd === "full-demo") await fullDemo(file);
   else if (cmd === "show") await show(file);
   else if (cmd === "dev-reject-evidence") await devRejectEvidence(file);
+  else if (cmd === "set-oracle") {
+    // hand a market's oracle authority to the keeper key (all other params unchanged)
+    const { market } = await marketOf(file);
+    const m = await program.account.market.fetch(market);
+    const sig = await program.methods.updateMarketParams({ tokenMint: m.tokenMint, oracleAuthority: keeper.publicKey, leverageBps: m.leverageBps, minCollateral: m.minCollateral, maxOrderCollateral: m.maxOrderCollateral, maxOpenInterest: m.maxOpenInterest, maxStalenessSecs: m.maxStalenessSecs, maxPriceMoveBps: m.maxPriceMoveBps, refundAfterSecs: m.refundAfterSecs }).accountsPartial({ authority: admin.publicKey, market }).rpc();
+    log("oracle authority moved to keeper", { market: market.toBase58(), keeper: keeper.publicKey.toBase58(), sig });
+  }
   else if (cmd === "unpause") { const { market } = await marketOf(file); log("authority unpaused market after review", { sig: await program.methods.setPaused(false).accountsPartial({ authority: admin.publicKey, market }).rpc() }); }
   else console.log("commands: create-market | push-price [--simulate usd] | full-demo | show  <markets/X.json>");
 })().catch((e) => { console.error(e); process.exit(1); });

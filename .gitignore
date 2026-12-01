@@ -7,3 +7,4 @@ keys/
 .next/
 .cache/
 test-ledger/
+.env*.local

@@ -17,9 +17,15 @@
 ## Blockers
 - The hackathon page doesn't show official submission requirements (FAQ answers hidden). Check them after registering.
 
-## Next
-1. Record the demo video (UI with `app/.env.local` set to devnet values, or the CLI demo).
-2. Push to a public GitHub repo; submit.
+## Submission prep (2026-12-01)
+- Secret scan: no keys, credentials or env files are tracked or in history (`keys/`, `*.keypair.json`, `.env*.local`, `target/` ignored).
+- Public-deploy hardening: the web app now holds only the **keeper** key `D1Nq6ej3kpi47ej25Hnee7jitSjEagrM9HSnBxNgWeLS` (oracle authority of both markets + test-USDC mint authority; moved on-chain, txs in `deployments/devnet.json`). Market creation needs `ENABLE_CREATE_MARKET=true` plus the upgrade key (local only). The faucet mints test-USDC only, once per wallet. The CoinGecko cache is serverless-safe. Verified on devnet in public mode (create-market refused, price push OK, faucet OK then refused). No secrets in `.next/static`.
+- Docs: README, `docs/TESTING_UI.md`, `docs/DEMO.md`, `docs/SUBMISSION.md`.
+
+## Next (manual)
+1. Run docs/TESTING_UI.md in a browser with Phantom.
+2. Create the public GitHub repo `counter` and push; deploy `app/` (Vercel, root `app`, env per README).
+3. Record the demo video; fill links in docs/SUBMISSION.md; submit.
 
 ## Devnet evidence
 Deployed on 2026-12-01. The full demo passed on devnet. See the README table and `deployments/devnet.json`. Program `39u7rnDLLzYiB18zLGWYC5vrSq1My6aDNDwZEecyriEf`, test-USDC `GTarvd4g27QzYhnJjvagGTvrFHQuY5zQrkyUAKZxyPiv`, markets STONK `GUwYvMTpYE9C2fzXobNGXTz4j5qwUNGUTYT98RQdcjdn` and CLAUDIA `2NHYdDSK2hkSE85ik9PKUMu55mar4zVtLCNpYDvFyGLd`. Program keypair: `target/deploy/longtail-keypair.json` (gitignored; back it up). Demo wallets: `keys/devnet/` (gitignored).

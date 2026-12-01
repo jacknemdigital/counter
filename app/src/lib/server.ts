@@ -6,18 +6,25 @@ import type { Longtail } from "../idl/longtail";
 import { CLUSTER_URL, USDC_MINT_STR, pdas, toPrice } from "./client";
 import { getToken, getPools, CG_SOURCE } from "../../../intel/src/coingecko";
 
-export function operator(): Keypair {
-  const raw = process.env.OPERATOR_KEYPAIR;
-  if (!raw) throw new Error("OPERATOR_KEYPAIR not configured on server");
+const loadKey = (name: string): Keypair => {
+  const raw = process.env[name];
+  if (!raw) throw new Error(`${name} not configured on server`);
   return Keypair.fromSecretKey(Uint8Array.from(JSON.parse(raw)));
+};
+/** Keeper: oracle authority + test-USDC mint authority. The only key a public deployment should hold. */
+export const keeper = () => loadKey("KEEPER_KEYPAIR");
+/** Program upgrade authority: needed only to create markets. Local operator use only, never on a public host. */
+export function operator(): Keypair {
+  if (process.env.ENABLE_CREATE_MARKET !== "true") throw new Error("market creation is disabled on this deployment (operator-only)");
+  return loadKey("OPERATOR_KEYPAIR");
 }
 export const usdcMint = () => {
   if (!USDC_MINT_STR) throw new Error("NEXT_PUBLIC_USDC_MINT not configured");
   return new PublicKey(USDC_MINT_STR);
 };
-export function serverCtx() {
+export function serverCtx(signer: Keypair = keeper()) {
   const conn = new Connection(CLUSTER_URL, "confirmed");
-  const admin = operator();
+  const admin = signer;
   const provider = new anchor.AnchorProvider(conn, new anchor.Wallet(admin), { commitment: "confirmed" });
   const program = new anchor.Program<Longtail>(idl as any, provider);
   return { conn, admin, program, P: pdas(program.programId) };
