@@ -17,6 +17,8 @@ describe("longtail", () => {
   const admin = (provider.wallet as anchor.Wallet).payer;
   const P = pdas(program.programId);
   const programData = PublicKey.findProgramAddressSync([program.programId.toBuffer()], new PublicKey("BPFLoaderUpgradeab1e11111111111111111111111"))[0];
+  const config = PublicKey.findProgramAddressSync([Buffer.from("config")], program.programId)[0];
+  const CREATOR = Keypair.generate(); // delegated market creator (the keeper service in production)
 
   let usdc: PublicKey;
   const oracle = Keypair.generate();
@@ -46,13 +48,13 @@ describe("longtail", () => {
     const tokenMint = Keypair.generate().publicKey; // reference token id (mainnet mint in prod)
     const market = P.market(tokenMint, usdc);
     await program.methods.initializeMarket(params(tokenMint, o))
-      .accountsPartial({ authority: admin.publicKey, market, collateralMint: usdc, vault: P.vault(market), programData })
+      .accountsPartial({ authority: admin.publicKey, market, collateralMint: usdc, vault: P.vault(market), config })
       .rpc();
     return market;
   }
 
   const setPrice = (market: PublicKey, usd: number) =>
-    program.methods.updatePrice(toPrice(usd)).accountsPartial({ oracleAuthority: oracle.publicKey, market }).signers([oracle]).rpc();
+    program.methods.updatePrice(toPrice(usd), 0, 2).accountsPartial({ oracleAuthority: oracle.publicKey, market }).signers([oracle]).rpc();
 
   const deposit = (market: PublicKey, k: Keypair, amt: number) =>
     program.methods.deposit(new BN(amt * USDC))
@@ -107,8 +109,11 @@ describe("longtail", () => {
   }
 
   before(async () => {
-    for (const k of [A, B, C, DEV, EVE, oracle]) await airdrop(k.publicKey);
+    for (const k of [A, B, C, DEV, EVE, oracle, CREATOR]) await airdrop(k.publicKey);
     usdc = await createMint(conn, admin, admin.publicKey, null, 6); // devnet/localnet test-USDC
+    // config can only be created by the upgrade authority
+    await expectErr(program.methods.initializeConfig(EVE.publicKey).accountsPartial({ authority: EVE.publicKey, config, collateralMint: usdc, programData }).signers([EVE]).rpc(), "Unauthorized");
+    await program.methods.initializeConfig(CREATOR.publicKey).accountsPartial({ authority: admin.publicKey, config, collateralMint: usdc, programData }).rpc();
     for (const k of [A, B, C, DEV, EVE]) {
       const a = await getOrCreateAssociatedTokenAccount(conn, admin, usdc, k.publicKey);
       ata[k.publicKey.toBase58()] = a.address;
@@ -234,7 +239,7 @@ describe("longtail", () => {
   });
 
   it("oracle: unauthorized updates rejected, jumps pause, stale prices block, abandoned oracle refunds", async () => {
-    await expectErr(program.methods.updatePrice(toPrice(1)).accountsPartial({ oracleAuthority: EVE.publicKey, market: await createMarket() }).signers([EVE]).rpc(), "Unauthorized");
+    await expectErr(program.methods.updatePrice(toPrice(1), 0, 1).accountsPartial({ oracleAuthority: EVE.publicKey, market: await createMarket() }).signers([EVE]).rpc(), "Unauthorized");
 
     const m = await createMarket({ maxPriceMoveBps: 5_000 });
     await setPrice(m, 1);
@@ -278,12 +283,32 @@ describe("longtail", () => {
     await checkConservation(s);
   });
 
-  it("only the upgrade authority can create markets (no PDA squatting)", async () => {
+  it("market creation: only admin or delegated creator; creator cannot administer; collateral fixed by config", async () => {
     const tokenMint = Keypair.generate().publicKey;
     const market = P.market(tokenMint, usdc);
     await expectErr(program.methods.initializeMarket({ ...params(tokenMint), oracleAuthority: EVE.publicKey })
-      .accountsPartial({ authority: EVE.publicKey, market, collateralMint: usdc, vault: P.vault(market), programData })
+      .accountsPartial({ authority: EVE.publicKey, market, collateralMint: usdc, vault: P.vault(market), config })
       .signers([EVE]).rpc(), "Unauthorized");
+    // delegated creator can create; market authority is the config admin, not the creator
+    await program.methods.initializeMarket(params(tokenMint))
+      .accountsPartial({ authority: CREATOR.publicKey, market, collateralMint: usdc, vault: P.vault(market), config })
+      .signers([CREATOR]).rpc();
+    const m = await program.account.market.fetch(market);
+    expect(m.authority.toBase58()).to.eq(admin.publicKey.toBase58());
+    expect(m.createdBy.toBase58()).to.eq(CREATOR.publicKey.toBase58());
+    await expectErr(program.methods.setPaused(true).accountsPartial({ authority: CREATOR.publicKey, market }).signers([CREATOR]).rpc(), "Unauthorized");
+    // duplicate canonical market impossible (PDA already exists)
+    await expectErr(program.methods.initializeMarket(params(tokenMint))
+      .accountsPartial({ authority: CREATOR.publicKey, market, collateralMint: usdc, vault: P.vault(market), config })
+      .signers([CREATOR]).rpc(), "");
+    // wrong collateral mint rejected
+    const fake = await createMint(conn, admin, admin.publicKey, null, 6);
+    const t2 = Keypair.generate().publicKey; const m2 = P.market(t2, fake);
+    await expectErr(program.methods.initializeMarket(params(t2))
+      .accountsPartial({ authority: CREATOR.publicKey, market: m2, collateralMint: fake, vault: P.vault(m2), config })
+      .signers([CREATOR]).rpc(), "InvalidParams");
+    // only admin may rotate the creator
+    await expectErr(program.methods.setMarketCreator(EVE.publicKey).accountsPartial({ admin: EVE.publicKey, config }).signers([EVE]).rpc(), "Unauthorized");
   });
 
   it("rejects refund windows longer than 30 days", async () => {
@@ -305,5 +330,107 @@ describe("longtail", () => {
     expect((await getAccount(conn, P.vault(m2))).amount).to.eq(100n * BigInt(USDC));
     await checkConservation(m1);
     await checkConservation(m2);
+  });
+  // ------------------------------------------------------------ V2: exits, splits, locks
+  const listingPda = (position: PublicKey, side: "long" | "short") =>
+    PublicKey.findProgramAddressSync([Buffer.from("exit"), position.toBuffer(), Buffer.from([side === "long" ? 0 : 1])], program.programId)[0];
+  const listExit = (k: Keypair, position: PublicKey, side: "long" | "short", minProceeds = 0) =>
+    program.methods.listExit(side === "long" ? { long: {} } : { short: {} }, new BN(minProceeds * USDC))
+      .accountsPartial({ seller: k.publicKey, position, listing: listingPda(position, side) }).signers([k]).rpc();
+  async function takeExit(m: PublicKey, k: Keypair, position: PublicKey, side: "long" | "short", maxCost = 1e9) {
+    const listing = listingPda(position, side);
+    const l = await program.account.exitListing.fetch(listing);
+    return program.methods.takeExit(new BN(Math.round(maxCost * USDC)))
+      .accountsPartial({ buyer: k.publicKey, market: m, position, listing, sellerWallet: l.seller, sellerUser: P.user(m, l.seller), buyerUser: P.user(m, k.publicKey) })
+      .signers([k]).rpc();
+  }
+
+  it("V2 transfer at mark: seller realizes equity, counterparty entitlement unchanged, conservation holds", async () => {
+    const m = await createMarket();
+    await setPrice(m, 1);
+    for (const k of [A, B, C]) await deposit(m, k, 300);
+    const pos = await fill(m, B, await place(m, A, "long", 100), 100); // A long, B short, 100 each
+    await setPrice(m, 1.2); // long equity 120
+    await listExit(A, pos, "long", 119);
+    await expectErr(takeExit(m, C, pos, "long", 119), "CostAboveMaximum");
+    await takeExit(m, C, pos, "long", 121);
+    let a = await user(m, A), c = await user(m, C), b = await user(m, B);
+    expect(usd(a.free)).to.eq(300 - 100 + 120); expect(usd(a.locked)).to.eq(0); expect(a.openPositions).to.eq(0);
+    expect(usd(c.free)).to.eq(300 - 120); expect(usd(c.locked)).to.eq(100);
+    expect(usd(b.locked)).to.eq(100); // counterparty untouched
+    expect((await program.account.position.fetch(pos)).longOwner.toBase58()).to.eq(C.publicKey.toBase58());
+    await checkConservation(m);
+    await setPrice(m, 0.9); // final: long 90, short 110 (same as if A had kept it)
+    await settle(m, B, pos);
+    c = await user(m, C); b = await user(m, B);
+    expect(usd(b.free)).to.eq(300 - 100 + 110); // B gets exactly its original entitlement
+    expect(usd(c.free)).to.eq(300 - 120 + 90);  // C: paid 120, received 90
+    await checkConservation(m);
+  });
+
+  it("V2 transfer guards: developer cannot buy a short, equity floor, self/counterparty, stale listing, paused market", async () => {
+    const m = await createMarket({ leverageBps: 20_000 });
+    await program.methods.setRestricted([DEV.publicKey]).accountsPartial({ authority: admin.publicKey, market: m }).rpc();
+    await setPrice(m, 1);
+    for (const k of [A, B, C, DEV]) await deposit(m, k, 300);
+    const pos = await fill(m, B, await place(m, A, "long", 100), 100);
+    await listExit(B, pos, "short");
+    await expectErr(takeExit(m, DEV, pos, "short"), "DeveloperShortForbidden");
+    await expectErr(takeExit(m, A, pos, "short"), "SelfMatch"); // counterparty can't hold both sides
+    await expectErr(listExit(C, pos, "long"), "NotSideOwner");
+    await listExit(A, pos, "long");
+    await takeExit(m, DEV, pos, "long"); // developer may BUY a long
+    await setPrice(m, 1.4); // 2x: long 180, short 20 (< 25 floor)
+    await expectErr(takeExit(m, C, pos, "short"), "EquityTooLow");
+    await setPrice(m, 1.1);
+    // stale listing: A listed long but no longer owns it (DEV does)
+    const p2 = await fill(m, B, await place(m, A, "long", 50), 50);
+    await listExit(A, p2, "long");
+    await program.methods.setPaused(true).accountsPartial({ authority: admin.publicKey, market: m }).rpc();
+    await expectErr(takeExit(m, C, p2, "long"), "MarketPaused");
+    await program.methods.setPaused(false).accountsPartial({ authority: admin.publicKey, market: m }).rpc();
+    await settle(m, A, p2); // position closed while listed
+    await expectErr(takeExit(m, C, p2, "long"), ""); // listing orphaned: cannot be taken
+    await program.methods.cancelExit().accountsPartial({ seller: A.publicKey, listing: listingPda(p2, "long") }).signers([A]).rpc();
+    await checkConservation(m);
+  });
+
+  it("V2 split enables partial exits; rounding-neutral; conservation holds", async () => {
+    const m = await createMarket();
+    await setPrice(m, 1);
+    for (const k of [A, B, C]) await deposit(m, k, 300);
+    const pos = await fill(m, B, await place(m, A, "long", 100), 100);
+    const mk = await program.account.market.fetch(m);
+    const newPos = P.position(m, mk.positionCount);
+    await expectErr(program.methods.splitPosition(new BN(40 * USDC)).accountsPartial({ caller: C.publicKey, market: m, position: pos, newPosition: newPos, longUser: P.user(m, A.publicKey), shortUser: P.user(m, B.publicKey) }).signers([C]).rpc(), "NotSideOwner");
+    await program.methods.splitPosition(new BN(40 * USDC)).accountsPartial({ caller: A.publicKey, market: m, position: pos, newPosition: newPos, longUser: P.user(m, A.publicKey), shortUser: P.user(m, B.publicKey) }).signers([A]).rpc();
+    expect(usd((await program.account.position.fetch(pos)).collateralPerSide)).to.eq(60);
+    expect(usd((await program.account.position.fetch(newPos)).collateralPerSide)).to.eq(40);
+    expect(usd((await user(m, A)).locked)).to.eq(100);
+    await setPrice(m, 1.25);
+    await listExit(A, newPos, "long"); await takeExit(m, C, newPos, "long"); // exit 40 of 100
+    expect(usd((await user(m, A)).free)).to.eq(200 + 50); // 40 * 1.25
+    await settle(m, A, pos); await settle(m, B, newPos);
+    expect(usd((await user(m, A)).free)).to.eq(250 + 75); // remaining 60 * 1.25
+    expect(usd((await user(m, B)).free)).to.eq(200 + 45 + 30);
+    await checkConservation(m);
+  });
+
+  it("V2 developer commitment lock: holder cannot close/transfer early; counterparty keeps settle right", async () => {
+    const m = await createMarket();
+    await program.methods.setRestricted([DEV.publicKey]).accountsPartial({ authority: admin.publicKey, market: m }).rpc();
+    await setPrice(m, 1);
+    for (const k of [B, DEV]) await deposit(m, k, 200);
+    const pos = await fill(m, B, await place(m, DEV, "long", 100), 100);
+    const now = Math.floor(Date.now() / 1000);
+    await expectErr(program.methods.commitLock(new BN(now + 3600)).accountsPartial({ owner: B.publicKey, position: pos }).signers([B]).rpc(), "NotSideOwner");
+    await program.methods.commitLock(new BN(now + 3600)).accountsPartial({ owner: DEV.publicKey, position: pos }).signers([DEV]).rpc();
+    await expectErr(program.methods.commitLock(new BN(now + 1800)).accountsPartial({ owner: DEV.publicKey, position: pos }).signers([DEV]).rpc(), "InvalidLock"); // cannot shorten
+    await expectErr(settle(m, DEV, pos), "LockActive");
+    await expectErr(listExit(DEV, pos, "long"), "LockActive");
+    await setPrice(m, 0.8);
+    await settle(m, B, pos); // counterparty right preserved
+    expect(usd((await user(m, DEV)).free)).to.eq(100 + 80);
+    await checkConservation(m);
   });
 });

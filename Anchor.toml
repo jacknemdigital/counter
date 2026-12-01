@@ -6,10 +6,10 @@ resolution = true
 skip-lint = false
 
 [programs.devnet]
-longtail = "11111111111111111111111111111111"
+longtail = "CShwrxef7YhBNt9fnxPFXSuqFwFcSawjgEoC3NA4GBLj"
 
 [programs.localnet]
-longtail = "39u7rnDLLzYiB18zLGWYC5vrSq1My6aDNDwZEecyriEf"
+longtail = "CShwrxef7YhBNt9fnxPFXSuqFwFcSawjgEoC3NA4GBLj"
 
 [provider]
 cluster = "localnet"
@@ -21,4 +21,6 @@ test = "npx ts-mocha -p ./tsconfig.json -t 1000000 tests/**/*.ts"
 [hooks]
 
 [test]
+startup_wait = 30000
+shutdown_wait = 2000
 upgradeable = true
