@@ -165,6 +165,12 @@ describe("longtail", () => {
     await expectErr(fill(m, C, o, 61), "OrderOverfill");
     await fill(m, C, o, 60);
     await expectErr(fill(m, C, o, 1), "OrderOverfill");
+    // fully filled order can be closed by its owner (rent recovered, no accounting change)
+    const before = await user(m, A);
+    await program.methods.cancelOrder().accountsPartial({ owner: A.publicKey, market: m, user: P.user(m, A.publicKey), order: o }).signers([A]).rpc();
+    const after = await user(m, A);
+    expect(after.free.toString()).to.eq(before.free.toString());
+    expect(after.openOrders).to.eq(0);
     const o2 = await place(m, A, "long", 50);
     await expectErr(program.methods.cancelOrder().accountsPartial({ owner: B.publicKey, market: m, user: P.user(m, B.publicKey), order: o2 }).signers([B]).rpc(), "");
     await program.methods.cancelOrder().accountsPartial({ owner: A.publicKey, market: m, user: P.user(m, A.publicKey), order: o2 }).signers([A]).rpc();
@@ -243,6 +249,19 @@ describe("longtail", () => {
     await program.methods.setPaused(false).accountsPartial({ authority: admin.publicKey, market: m }).rpc();
     await settle(m, A, pos);
 
+    // pause-forever cannot freeze funds: refund opens after refund_after_secs of pause
+    const pz = await createMarket({ maxStalenessSecs: new BN(5), refundAfterSecs: new BN(12) });
+    await setPrice(pz, 1);
+    for (const k of [A, B]) await deposit(pz, k, 20);
+    const pp = await fill(pz, B, await place(pz, A, "long", 20), 20);
+    await program.methods.setPaused(true).accountsPartial({ authority: admin.publicKey, market: pz }).rpc();
+    await expectErr(settle(pz, EVE, pp, "refundStalePosition"), "OracleNotAbandoned");
+    await sleep(7000);
+    await setPrice(pz, 1.01); // oracle stays fresh: only the pause duration can unlock the refund
+    await sleep(7000);
+    await settle(pz, EVE, pp, "refundStalePosition");
+    await checkConservation(pz);
+
     const s = await createMarket({ maxStalenessSecs: new BN(5), refundAfterSecs: new BN(12) });
     await setPrice(s, 1);
     for (const k of [A, B]) await deposit(s, k, 100);
@@ -265,6 +284,10 @@ describe("longtail", () => {
     await expectErr(program.methods.initializeMarket({ ...params(tokenMint), oracleAuthority: EVE.publicKey })
       .accountsPartial({ authority: EVE.publicKey, market, collateralMint: usdc, vault: P.vault(market), programData })
       .signers([EVE]).rpc(), "Unauthorized");
+  });
+
+  it("rejects refund windows longer than 30 days", async () => {
+    await expectErr(createMarket({ refundAfterSecs: new BN(31 * 86400) }), "InvalidParams");
   });
 
   it("markets are isolated; users cannot withdraw others' collateral", async () => {

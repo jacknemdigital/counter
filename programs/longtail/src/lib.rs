@@ -21,6 +21,7 @@ pub const PRICE_SCALE: u64 = 1_000_000_000_000; // prices are USD * 1e12
 pub const BPS: u64 = 10_000;
 pub const MAX_LEVERAGE_BPS: u16 = 30_000; // 3x cap
 pub const MAX_RESTRICTED: usize = 8;
+pub const MAX_REFUND_AFTER_SECS: i64 = 30 * 86_400;
 pub const MAX_COLLATERAL: u64 = 1_000_000_000_000_000; // 1e9 USDC at 6 decimals
 
 #[program]
@@ -39,6 +40,7 @@ pub mod longtail {
         m.vault_bump = ctx.bumps.vault;
         m.apply_params(&p);
         m.paused = false;
+        m.paused_at = 0;
         m.price = 0;
         m.last_price_ts = 0;
         m.long_open_interest = 0;
@@ -60,7 +62,11 @@ pub mod longtail {
     }
 
     pub fn set_paused(ctx: Context<AdminMarket>, paused: bool) -> Result<()> {
-        ctx.accounts.market.paused = paused;
+        let m = &mut ctx.accounts.market;
+        if paused && !m.paused {
+            m.paused_at = Clock::get()?.unix_timestamp;
+        }
+        m.paused = paused;
         emit!(PauseChanged { market: ctx.accounts.market.key(), paused });
         Ok(())
     }
@@ -90,6 +96,9 @@ pub mod longtail {
             let new = price as u128;
             let diff = if new > old { new - old } else { old - new };
             if diff * BPS as u128 > old * m.max_price_move_bps as u128 {
+                if !m.paused {
+                    m.paused_at = now;
+                }
                 m.paused = true;
                 emit!(PauseChanged { market: m.key(), paused: true });
             }
@@ -174,13 +183,16 @@ pub mod longtail {
         Ok(())
     }
 
-    /// Maker cancels; remaining locked collateral returns to free. Order account is closed.
+    /// Maker cancels (or closes a fully filled order); remaining locked collateral returns to free.
     pub fn cancel_order(ctx: Context<CancelOrder>) -> Result<()> {
         let o = &ctx.accounts.order;
         let u = &mut ctx.accounts.user;
         u.locked = u.locked.checked_sub(o.remaining).ok_or(ErrorCode::AccountingViolation)?;
         u.free = u.free.checked_add(o.remaining).ok_or(ErrorCode::MathOverflow)?;
-        u.open_orders = u.open_orders.checked_sub(1).ok_or(ErrorCode::AccountingViolation)?;
+        if o.remaining > 0 {
+            // fully filled orders were already removed from open_orders at fill time
+            u.open_orders = u.open_orders.checked_sub(1).ok_or(ErrorCode::AccountingViolation)?;
+        }
         emit!(OrderCancelled { order: o.key(), refunded: o.remaining });
         Ok(())
     }
@@ -271,12 +283,15 @@ pub mod longtail {
         Ok(())
     }
 
-    /// Escape hatch: if the oracle has been silent for `refund_after_secs`, anyone may
-    /// unwind a position returning each side its original collateral (no P&L).
+    /// Escape hatch: if the oracle has been silent, or the market has been paused, for
+    /// `refund_after_secs`, anyone may unwind a position returning each side its
+    /// original collateral (no P&L). The authority therefore cannot freeze funds forever.
     pub fn refund_stale_position(ctx: Context<SettlePosition>) -> Result<()> {
         let now = Clock::get()?.unix_timestamp;
         let m = &mut ctx.accounts.market;
-        require!(now.saturating_sub(m.last_price_ts) > m.refund_after_secs, ErrorCode::OracleNotAbandoned);
+        let oracle_silent = now.saturating_sub(m.last_price_ts) > m.refund_after_secs;
+        let long_paused = m.paused && now.saturating_sub(m.paused_at) > m.refund_after_secs;
+        require!(oracle_silent || long_paused, ErrorCode::OracleNotAbandoned);
         let p = &ctx.accounts.position;
         let c = p.collateral_per_side;
         finish_settlement(m, p, &mut ctx.accounts.long_user, &mut ctx.accounts.short_user, c, c, p.entry_price)?;
@@ -353,6 +368,7 @@ impl MarketParams {
         require!(self.max_staleness_secs > 0, ErrorCode::InvalidParams);
         require!(self.max_price_move_bps > 0, ErrorCode::InvalidParams);
         require!(self.refund_after_secs > self.max_staleness_secs, ErrorCode::InvalidParams);
+        require!(self.refund_after_secs <= MAX_REFUND_AFTER_SECS, ErrorCode::InvalidParams);
         require_keys_neq!(self.oracle_authority, Pubkey::default(), ErrorCode::InvalidParams);
         Ok(())
     }
@@ -374,6 +390,7 @@ pub struct Market {
     pub max_price_move_bps: u16,
     pub refund_after_secs: i64,
     pub paused: bool,
+    pub paused_at: i64,
     pub price: u64,
     pub last_price_ts: i64,
     pub long_open_interest: u64,
@@ -646,7 +663,7 @@ pub enum ErrorCode {
     #[msg("Limit price not met")] LimitPriceNotMet,
     #[msg("Open interest cap reached")] OpenInterestCap,
     #[msg("Only a counterparty may settle a position that is not exhausted")] NotAuthorizedToSettle,
-    #[msg("Oracle has not been silent long enough for a refund")] OracleNotAbandoned,
+    #[msg("Oracle silent / market paused not long enough for a refund")] OracleNotAbandoned,
     #[msg("Too many restricted wallets")] TooManyRestricted,
     #[msg("Math overflow")] MathOverflow,
     #[msg("Accounting invariant violated")] AccountingViolation,
