@@ -9,3 +9,5 @@ keys/
 test-ledger/
 .env*.local
 .playwright-mcp/
+.vercel
+.env*
