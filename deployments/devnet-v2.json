@@ -266,6 +266,30 @@
       "sig": "2GJXKxYaDwM3T5fhWd2MLvzjHpoFtyMAdY47GH72yf2GK5QMopu1Fca4M4a6sPsVkimZhtJXX8vdcbjcZFneDiio",
       "explorer": "https://explorer.solana.com/tx/2GJXKxYaDwM3T5fhWd2MLvzjHpoFtyMAdY47GH72yf2GK5QMopu1Fca4M4a6sPsVkimZhtJXX8vdcbjcZFneDiio?cluster=devnet",
       "note": "signed in Chromium via an injected Wallet Standard test wallet (devnet keys), through the app UI"
+    },
+    {
+      "at": "2026-12-01T23:15:47.245Z",
+      "event": "beta check: fresh wallet user-paid faucet (keeper co-signs mint only; keeper cost 0)",
+      "sig": "5DC6tJsM8ssQdj761agSGrzGnmW8gr7fey4XxzPRTjnmUTwDMUkJE8tVCYd4vxr9dZmpQ7Gj9h5scyKYudsQ6pTA",
+      "explorer": "https://explorer.solana.com/tx/5DC6tJsM8ssQdj761agSGrzGnmW8gr7fey4XxzPRTjnmUTwDMUkJE8tVCYd4vxr9dZmpQ7Gj9h5scyKYudsQ6pTA?cluster=devnet"
+    },
+    {
+      "at": "2026-12-01T23:15:47.251Z",
+      "event": "browser-signed: fresh wallet onboarding faucet (user-paid)",
+      "sig": "4iKVeMWkoU8RrPCyAVZXzPnJYqm5DG9QuvA2AqoHoSZ9JTXJzGDdHaNzECQMK3iy5vCdGmgQquebx2jV22iHpGPr",
+      "explorer": "https://explorer.solana.com/tx/4iKVeMWkoU8RrPCyAVZXzPnJYqm5DG9QuvA2AqoHoSZ9JTXJzGDdHaNzECQMK3iy5vCdGmgQquebx2jV22iHpGPr?cluster=devnet"
+    },
+    {
+      "at": "2026-12-01T23:15:47.251Z",
+      "event": "browser-signed: fresh wallet first deposit 100",
+      "sig": "jrbTdcWCi3ujnKryZdPodx4w43x9wR4kX8QgFwudFrjDHrMN9fXRDkbvQvwfH3sK5MsA8QMv6PiVYnZZHrzWHcZ",
+      "explorer": "https://explorer.solana.com/tx/jrbTdcWCi3ujnKryZdPodx4w43x9wR4kX8QgFwudFrjDHrMN9fXRDkbvQvwfH3sK5MsA8QMv6PiVYnZZHrzWHcZ?cluster=devnet"
+    },
+    {
+      "at": "2026-12-01T23:15:47.251Z",
+      "event": "keeper top-up 0.6 SOL from operator",
+      "sig": "CGctEeRTfPycaegYTnfyXE8ttWn4qFXsU4dng9P5PPm77p4U1qW8K7YCSXRbuhHG8g19qV2vMGiXPwmALhpU8fD",
+      "explorer": "https://explorer.solana.com/tx/CGctEeRTfPycaegYTnfyXE8ttWn4qFXsU4dng9P5PPm77p4U1qW8K7YCSXRbuhHG8g19qV2vMGiXPwmALhpU8fD?cluster=devnet"
     }
   ],
   "project": "Counter V2",

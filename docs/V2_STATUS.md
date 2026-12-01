@@ -48,6 +48,10 @@ the keeper created the CLAUDIA market via `/api/create-market`, A deposited and 
 Bugs found and fixed: RPC rate limiting (see above); the activity route attributed events to the wrong signatures because batch RPC responses are unordered (it now reads the signature from each transaction).
 Not covered in-browser: split, commit lock and multi-order batched take (those instructions are covered by integration tests and the CLI v2-demo). Real Phantom on devnet hasn't been tried.
 
+## Public beta preparation (2026-12-01)
+See docs/BETA_READINESS.md. Fixes: user-paid faucet (keeper cost 0), price-push throttle (on-chain interval of 120s) plus dedupe, market-creation limits and keeper balance floor, activity route shared compute / tx cache / 15s budget, stale-state error mapping plus refresh-on-failure plus order-book data age warning, `.vercelignore`. Keeper topped up to 0.897 SOL. README and SUBMISSION rewritten for V2.
+
 ## Next
-- Publish: push the `v2` branch, then Vercel (`! npx vercel login`; Root Directory `app`; env `NEXT_PUBLIC_*`, `KEEPER_KEYPAIR`, optional `SOLANA_RPC_URL`).
-- Second universe snapshot to populate liquidity changes; refresh README / SUBMISSION for V2.
+- `! npx vercel login`, then deploy per docs/DEPLOY_VERCEL.md (set `SOLANA_RPC_URL`).
+- Frontend visual pass once reference designs are provided.
+- Second universe snapshot to populate liquidity changes.

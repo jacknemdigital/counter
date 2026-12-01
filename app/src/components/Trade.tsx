@@ -18,7 +18,7 @@ type Tab = "pos" | "ord" | "trades" | "oracle" | "dev" | "act";
 export default function Trade({ mint }: { mint: string }) {
   const router = useRouter();
   const c = useCounter();
-  const { owner, markets, orders, positions: allPos, users, listings, listingPos, cfg, program, P, now, run, post, busy, activity, loaded } = c;
+  const { owner, markets, orders, positions: allPos, users, listings, listingPos, cfg, program, P, now, run, post, busy, activity, loaded, dataTs } = c;
   const tokenMint = useMemo(() => { try { return new PublicKey(mint); } catch { return null; } }, [mint]);
   const mk = useMemo(() => markets.find((m) => m.account.tokenMint.toBase58() === mint) as Acc | undefined, [markets, mint]);
   const m = mk?.account; const mpk = mk?.publicKey;
@@ -185,7 +185,7 @@ export default function Trade({ mint }: { mint: string }) {
         <Chart mint={mint} refPrice={m ? p0 : null} />
         {deployed ? (<>
           <div className="panel book" style={{ overflow: "auto", maxHeight: 560 }}>
-            <div className="panel-h">Order book (on-chain)</div>
+            <div className="panel-h">Order book (on-chain){dataTs > 0 && <span className={`small ${now * 1000 - dataTs > 30_000 ? "amber" : "t2"}`} style={{ marginLeft: 8, fontWeight: 400, textTransform: "none", letterSpacing: 0 }}>{now * 1000 - dataTs > 30_000 ? `data ${Math.round((now * 1000 - dataTs) / 1000)}s old: RPC delayed, orders may have changed` : "live"}</span>}</div>
             <div className="hd"><span>Size</span><span className="right">Limit</span><span className="right">Maker</span></div>
             <div className="small short" style={{ padding: "2px 12px" }}>Shorts (resting)</div>
             {shorts.length ? shorts.map((o) => bookRow(o, "short")) : <div className="muted small" style={{ padding: "2px 12px" }}>none</div>}
@@ -241,7 +241,7 @@ export default function Trade({ mint }: { mint: string }) {
               <button className="btn sm ghost" style={{ marginTop: 12 }} onClick={() => setFundsOpen(!fundsOpen)}>{fundsOpen ? <ChevronDown size={14} /> : <ChevronRight size={14} />} Funds</button>
               {fundsOpen && <div className="stack" style={{ marginTop: 8 }}>
                 <div className="kv"><span>Free / locked (escrow)</span><span className="num">{fmtAmt(free, 6)} / {user ? fmtAmt(tu(user.locked), 6) : "0"}</span></div>
-                <button className="btn" disabled={busy || !owner} onClick={() => run("Faucet", mpk!, async () => sigsOf(await post("/api/faucet", { owner: owner!.toBase58() })), false)}>Faucet (test-USDC, no value)</button>
+                <button className="btn" disabled={busy || !owner} onClick={() => run("Faucet", mpk!, async (c: any) => { const j = await post("/api/faucet", { owner: owner!.toBase58() }); return [await c.sendPrepared(j.tx, j.lastValidBlockHeight)]; }, false)}>Faucet (test-USDC, no value)</button>
                 <div className="row"><input value={dep} onChange={(e) => setDep(e.target.value)} /><button className="btn" disabled={busy || !owner || !(Number(dep) > 0)} onClick={() => run("Deposit", mpk!, (x) => txs.deposit(x, mpk!, Number(dep)))}>Deposit</button></div>
                 <div className="row"><input value={wd} onChange={(e) => setWd(e.target.value)} /><button className="btn" disabled={busy || !owner || !(Number(wd) > 0)} onClick={() => run("Withdraw", mpk!, (x) => txs.withdraw(x, mpk!, Number(wd)))}>Withdraw</button></div>
               </div>}

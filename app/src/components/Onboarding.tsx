@@ -19,7 +19,7 @@ export default function Onboarding() {
       <div className="panel-h"><span className="grow">Get started</span><button className="btn sm ghost" aria-label="Dismiss" onClick={() => setDismissed(true)}><X size={12} /></button></div>
       <div className="checklist">
         <Step done>Use Phantom on <b>Devnet</b>; test-USDC has no value</Step>
-        <Step done={(bal?.usdc ?? 0) > 0 || s.deposited > 0}>Faucet <button className="btn sm" disabled={busy} onClick={() => run("Faucet", null, async () => sigsOf(await post("/api/faucet", { owner: owner.toBase58() })), false)}>Get test-USDC</button></Step>
+        <Step done={(bal?.usdc ?? 0) > 0 || s.deposited > 0}>Faucet <button className="btn sm" disabled={busy} onClick={() => run("Faucet", null, async (c: any) => { const j = await post("/api/faucet", { owner: owner.toBase58() }); return [await c.sendPrepared(j.tx, j.lastValidBlockHeight)]; }, false)}>Get test-USDC</button></Step>
         <Step done={s.deposited >= 1}>Deposit into a market {first ? <Link href={`/trade/${first}`}>Open a market</Link> : null}</Step>
         <Step done={myOrders > 0 || s.positions > 0}>Take or post your first order</Step>
         <Step done={s.positions > 0}><Link href="/portfolio">View position</Link></Step>

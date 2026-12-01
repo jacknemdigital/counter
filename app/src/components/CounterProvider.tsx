@@ -14,7 +14,7 @@ export type Activity = { ts: number; label: string; sigs: string[]; ok: boolean;
 
 type Ctxt = {
   program: anchor.Program<Longtail>; P: ReturnType<typeof pdas>; owner: PublicKey | null; usdcMint: PublicKey | null;
-  markets: Acc[]; orders: Acc[]; positions: Acc[]; users: Acc[]; listings: Acc[]; listingPos: Map<string, any>; cfg: { createMarketEnabled: boolean; maxAutoMarkets: number }; loaded: boolean; loadError: string | null;
+  markets: Acc[]; orders: Acc[]; positions: Acc[]; users: Acc[]; listings: Acc[]; listingPos: Map<string, any>; cfg: { createMarketEnabled: boolean; maxAutoMarkets: number }; loaded: boolean; dataTs: number; loadError: string | null;
   bal: { sol: number; usdc: number } | null; now: number; reload: (fresh?: boolean) => Promise<void>;
   toast: Toast | null; dismissToast: () => void; busy: boolean; activity: Activity[];
   /** Runs an action with toast lifecycle; f receives a tx context (owner required). */
@@ -45,6 +45,7 @@ export default function CounterProvider({ children }: { children: ReactNode }) {
   const [cfg, setCfg] = useState({ createMarketEnabled: false, maxAutoMarkets: 25 });
   const [loaded, setLoaded] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
+  const [dataTs, setDataTs] = useState(0); // server snapshot time (ms) of the order book / positions
   const [bal, setBal] = useState<{ sol: number; usdc: number } | null>(null);
   const [now, setNow] = useState(Math.floor(Date.now() / 1000));
   const [toast, setToast] = useState<Toast | null>(null);
@@ -72,6 +73,7 @@ export default function CounterProvider({ children }: { children: ReactNode }) {
       const lp = new Map<string, any>();
       ls.forEach((l) => { const p = pm.get(l.account.position.toBase58()); if (p) lp.set(l.account.position.toBase58(), p); });
       setMarkets(ms); setOrders(os); setListings(ls); setListingPos(lp); setPositions(ps); setLoadError(null);
+      setDataTs(typeof j.ts === "number" ? j.ts : Date.now());
       setUsers(owner ? dec("userAccount", j.users) : []);
       setBal(owner && j.bal ? j.bal : null);
     } catch (e) { setLoadError(fmtErr(e)); }
@@ -112,9 +114,20 @@ export default function CounterProvider({ children }: { children: ReactNode }) {
       }
       return sig;
     };
+    /** Sign + send a server-prepared, partially signed transaction (e.g. the faucet). */
+    const sendPrepared = async (b64: string, lastValidBlockHeight: number) => {
+      if (!owner) throw new Error("Connect a wallet first.");
+      const tx = Transaction.from(Uint8Array.from(atob(b64), (ch) => ch.charCodeAt(0)));
+      const sig = await wallet.sendTransaction(tx, connection);
+      sigsSoFar.push(sig);
+      setToast({ id, label, state: "submitted", sigs: [...sigsSoFar] });
+      const r = await connection.confirmTransaction({ signature: sig, blockhash: tx.recentBlockhash!, lastValidBlockHeight }, "confirmed");
+      if (r.value.err) throw new Error(JSON.stringify(r.value.err));
+      return sig;
+    };
     try {
       if (needsWallet && (!owner || !usdcMint)) throw new Error("Connect a wallet first.");
-      const r = await f({ program, P, owner: owner ?? PublicKey.default, usdcMint: usdcMint ?? PublicKey.default, send });
+      const r = await f({ program, P, owner: owner ?? PublicKey.default, usdcMint: usdcMint ?? PublicKey.default, send, sendPrepared } as any);
       const sigs = Array.isArray(r) ? r : [r];
       setToast({ id, label, state: "confirmed", sigs });
       setActivity((a) => [{ ts: Date.now(), label, sigs, ok: true, market: market?.toBase58() }, ...a]);
@@ -124,6 +137,7 @@ export default function CounterProvider({ children }: { children: ReactNode }) {
     } catch (e) {
       const error = mapError(fmtErr(e));
       setToast({ id, label, state: "failed", sigs: sigsSoFar, error });
+      reload(true).catch(() => {}); // failures are often caused by stale state: refresh immediately
       setActivity((a) => [{ ts: Date.now(), label, sigs: sigsSoFar, ok: false, market: market?.toBase58(), error }, ...a]);
       setBusy(false);
       return false;
@@ -136,7 +150,7 @@ export default function CounterProvider({ children }: { children: ReactNode }) {
     return j;
   };
   return (
-    <C.Provider value={{ program, P, owner, usdcMint, markets, orders, positions, users, listings, listingPos, cfg, loaded, loadError, bal, now, reload, toast, dismissToast: () => setToast(null), busy, activity, run, post }}>
+    <C.Provider value={{ program, P, owner, usdcMint, markets, orders, positions, users, listings, listingPos, cfg, loaded, loadError, dataTs, bal, now, reload, toast, dismissToast: () => setToast(null), busy, activity, run, post }}>
       {children}
     </C.Provider>
   );

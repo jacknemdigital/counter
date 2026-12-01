@@ -1,0 +1,19 @@
+# Never upload secrets or heavy build artifacts to Vercel
+keys/
+**/*keypair*.json
+**/id.json
+.env
+.env.*
+!app/.env.example
+app/.env.local
+target/
+.anchor/
+.cache/
+test-ledger/
+.playwright-mcp/
+node_modules/
+app/node_modules/
+app/.next/
+programs/
+tests/
+model/

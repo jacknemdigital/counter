@@ -84,6 +84,10 @@ const MAP: [RegExp, string][] = [
   [/ProceedsBelowMinimum/, "Exit proceeds are below the seller's minimum."],
   [/CostAboveMaximum/, "Exit cost rose above your maximum (price moved). Retry."],
   [/InvalidLock/, "Invalid lock time (must extend the current lock, at most 365 days)."],
+  // stale client state: the order/listing/position changed between the cached view and the transaction
+  [/AccountNotInitialized|AccountDidNotDeserialize|ConstraintSeeds|0xbc4|0xbbb|0x7d6|already in use|ConstraintHasOne|ConstraintAddress/i,
+    "The market changed since it loaded (an order or listing was filled, cancelled or another trade landed first). Nothing was executed. The view has been refreshed; review and retry."],
+  [/block height exceeded|Blockhash not found|expired/i, "The transaction expired before confirmation. Nothing was executed; please retry."],
 ];
 export function mapError(raw: string): string {
   for (const [re, msg] of MAP) if (re.test(raw)) return msg;

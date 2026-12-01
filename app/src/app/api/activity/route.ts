@@ -7,6 +7,8 @@ import { PROGRAM_ID, USDC_MINT_STR, pdas } from "../../../lib/client";
 export const dynamic = "force-dynamic";
 
 const cache = new Map<string, { ts: number; data: any }>();
+/** Parsed events per transaction signature (immutable once confirmed): refreshes only fetch new transactions. */
+const txEvents = new Map<string, any[]>();
 const isPk = (s: string | null): s is string => !!s && /^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(s);
 
 /** Convert BN / PublicKey values into plain JSON. */
@@ -28,9 +30,9 @@ async function collect(conn: Connection, addrs: PublicKey[], limit: number) {
   const sigs = sigInfos.filter((s) => (seen.has(s.signature) ? false : (seen.add(s.signature), true))).sort((a, b) => (b.blockTime ?? 0) - (a.blockTime ?? 0)).slice(0, limit);
   const parser = new EventParser(PROGRAM_ID, new BorshCoder(idl as any));
   const settleDisc = Buffer.from((idl as any).instructions.find((i: any) => i.name === "settle_position").discriminator);
-  const events: any[] = [];
-  for (let i = 0; i < sigs.length; i += 5) {
-    const batch = sigs.slice(i, i + 5);
+  const toFetch = sigs.filter((s) => !txEvents.has(s.signature));
+  for (let i = 0; i < toFetch.length; i += 5) {
+    const batch = toFetch.slice(i, i + 5);
     let txs: any[] = [];
     for (let attempt = 0; attempt < 4; attempt++) { // public RPCs rate-limit; back off and retry
       try { txs = await conn.getTransactions(batch.map((s) => s.signature), { maxSupportedTransactionVersion: 0, commitment: "confirmed" }); break; }
@@ -51,12 +53,15 @@ async function collect(conn: Connection, addrs: PublicKey[], limit: number) {
           if (data.subarray(0, 8).equals(settleDisc)) { const idxs = ix.accountKeyIndexes ?? ix.accounts; longUser = keys[idxs[3]].toBase58(); shortUser = keys[idxs[4]].toBase58(); }
         }
       } catch {}
+      const evs: any[] = [];
       try {
-        for (const ev of parser.parseLogs(tx.meta!.logMessages!)) events.push({ name: ev.name, data: ser(ev.data), sig, blockTime, longUser, shortUser });
+        for (const ev of parser.parseLogs(tx.meta!.logMessages!)) evs.push({ name: ev.name, data: ser(ev.data), sig, blockTime, longUser, shortUser });
       } catch {}
+      txEvents.set(sig, evs);
     });
   }
-  return events;
+  if (txEvents.size > 5000) { const drop = txEvents.size - 5000; let i = 0; for (const k of txEvents.keys()) { if (i++ >= drop) break; txEvents.delete(k); } }
+  return sigs.flatMap((s) => txEvents.get(s.signature) ?? []);
 }
 
 export async function GET(req: Request) {
@@ -69,9 +74,13 @@ export async function GET(req: Request) {
   if (hit && Date.now() - hit.ts < 30_000) return NextResponse.json(hit.data);
   // stale-while-revalidate: public RPCs are slow/rate-limited, so serve a recent copy and refresh in the background
   if (hit && Date.now() - hit.ts < 600_000) { if (!inflight.has(key)) { const pr = compute(market, owner, limit, key).catch(() => {}).finally(() => inflight.delete(key)); inflight.set(key, pr); } return NextResponse.json(hit.data); }
+  // cold: all concurrent requests share one computation; never hold a request longer than 15s
+  if (!inflight.has(key)) { const pr = compute(market, owner, limit, key).finally(() => inflight.delete(key)); pr.catch(() => {}); inflight.set(key, pr); }
+  const pending = { pending: true, trades: [], settlements: [], priceUpdates: [], locks: [], splits: [], matchedVolume: null };
   try {
-    return NextResponse.json(await compute(market, owner, limit, key));
-  } catch (e: any) { return NextResponse.json({ error: e.message }, { status: 502 }); }
+    const data = await Promise.race([inflight.get(key)!, new Promise((r) => setTimeout(() => r(null), 15_000))]);
+    return data ? NextResponse.json(data) : NextResponse.json(pending, { status: 202 });
+  } catch (e: any) { return NextResponse.json({ ...pending, pending: false, error: "activity temporarily unavailable (RPC)" }, { status: 503 }); }
 }
 const inflight = new Map<string, Promise<any>>();
 
