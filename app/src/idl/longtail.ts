@@ -16,7 +16,7 @@ export type Longtail = {
     {
       "name": "cancelOrder",
       "docs": [
-        "Maker cancels; remaining locked collateral returns to free. Order account is closed."
+        "Maker cancels (or closes a fully filled order); remaining locked collateral returns to free."
       ],
       "discriminator": [
         95,
@@ -496,8 +496,9 @@ export type Longtail = {
     {
       "name": "refundStalePosition",
       "docs": [
-        "Escape hatch: if the oracle has been silent for `refund_after_secs`, anyone may",
-        "unwind a position returning each side its original collateral (no P&L)."
+        "Escape hatch: if the oracle has been silent, or the market has been paused, for",
+        "`refund_after_secs`, anyone may unwind a position returning each side its",
+        "original collateral (no P&L). The authority therefore cannot freeze funds forever."
       ],
       "discriminator": [
         104,
@@ -1132,7 +1133,7 @@ export type Longtail = {
     {
       "code": 6015,
       "name": "oracleNotAbandoned",
-      "msg": "Oracle has not been silent long enough for a refund"
+      "msg": "Oracle silent / market paused not long enough for a refund"
     },
     {
       "code": 6016,
@@ -1207,6 +1208,10 @@ export type Longtail = {
           {
             "name": "paused",
             "type": "bool"
+          },
+          {
+            "name": "pausedAt",
+            "type": "i64"
           },
           {
             "name": "price",

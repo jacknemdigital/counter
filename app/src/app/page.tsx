@@ -1,4 +1,4 @@
 "use client";
-import dynamic from "next/dynamic";
-const App = dynamic(() => import("../components/App"), { ssr: false });
-export default function Page() { return <App />; }
+import { Suspense } from "react";
+import Discover from "../components/Discover";
+export default function Page() { return <Suspense fallback={null}><Discover /></Suspense>; }

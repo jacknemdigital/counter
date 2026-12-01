@@ -22,6 +22,11 @@
 - Public-deploy hardening: the web app now holds only the **keeper** key `D1Nq6ej3kpi47ej25Hnee7jitSjEagrM9HSnBxNgWeLS` (oracle authority of both markets + test-USDC mint authority; moved on-chain, txs in `deployments/devnet.json`). Market creation needs `ENABLE_CREATE_MARKET=true` plus the upgrade key (local only). The faucet mints test-USDC only, once per wallet. The CoinGecko cache is serverless-safe. Verified on devnet in public mode (create-market refused, price push OK, faucet OK then refused). No secrets in `.next/static`.
 - Docs: README, `docs/TESTING_UI.md`, `docs/DEMO.md`, `docs/SUBMISSION.md`.
 
+## Frontend redesign (2026-12-01)
+- Discover / Trade / Portfolio terminal (Inter, dark token system, lucide icons, lightweight-charts with real CoinGecko OHLCV). New read-only routes: `/api/discover`, `/api/tokens`, `/api/ohlcv`, `/api/config`. Transaction wiring is unchanged (moved to `app/src/lib/tx.ts`, diffed against the old handlers).
+- Fixed: `app/src/idl` was stale (it predated `paused_at`), so the earlier UI decoded market accounts wrongly. It now matches `target/idl`.
+- Verified: production build passes; pages return 200; public mode reports create-market disabled; no secrets in `.next/static`; visual review at 1440×900 and 1280×800. Wallet-signed flows are still untested in a browser (see TESTING_UI.md).
+
 ## Next (manual)
 1. Run docs/TESTING_UI.md in a browser with Phantom.
 2. Create the public GitHub repo `counter` and push; deploy `app/` (Vercel, root `app`, env per README).

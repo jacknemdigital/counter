@@ -8,3 +8,4 @@ keys/
 .cache/
 test-ledger/
 .env*.local
+.playwright-mcp/
