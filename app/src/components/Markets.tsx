@@ -6,6 +6,7 @@ import { useCounter } from "./CounterProvider";
 import { TokenImg, Skel } from "./ui";
 import { compactUsd, fmtPrice, fmtPct, fmtAmt } from "../lib/format";
 import { demandFor, UniRow } from "../lib/market";
+import { buildOpps } from "../lib/opps";
 import { useRowsFor } from "../lib/hooks";
 
 type SortKey = "mcap" | "change24h" | "collateral";
@@ -63,6 +64,7 @@ export default function Markets() {
     const mint = m.account.tokenMint.toBase58();
     return { mint, m, d: demandFor(m.publicKey, orders, listings, listingPos) };
   }), [markets, orders, listings, listingPos]);
+  const opps = useMemo(() => buildOpps(markets, orders, listings, listingPos), [markets, orders, listings, listingPos]);
   const dMap = useMemo(() => new Map(deployed.map((x) => [x.mint, x])), [deployed]);
   const dRows = useRowsFor(useMemo(() => deployed.map((x) => x.mint), [deployed]));
   const dKey = deployed.map((x) => x.mint).join(",");
@@ -130,6 +132,7 @@ export default function Markets() {
   const rows: UniRow[] = useMemo(() => {
     if (serverTab) return data?.rows ?? [];
     const a = [...listedRows];
+    if (!sort) a.sort((x, y) => ((collOf(y.mint) ? collOf(y.mint)!.l + collOf(y.mint)!.s : 0) - (collOf(x.mint) ? collOf(x.mint)!.l + collOf(x.mint)!.s : 0)) || ((y.volume24hUsd ?? 0) - (x.volume24hUsd ?? 0)));
     if (sort) {
       const val = (r: UniRow) => sort.k === "mcap" ? r.marketCapUsd ?? r.fdvUsd : sort.k === "change24h" ? r.change.h24 : (() => { const c = collOf(r.mint); return c ? c.l + c.s : null; })();
       a.sort((x, y) => { const p = val(x), q = val(y); if (p == null && q == null) return 0; if (p == null) return 1; if (q == null) return -1; return (p - q) * (sort.dir === "asc" ? 1 : -1); });
@@ -148,10 +151,15 @@ export default function Markets() {
     if (!c || c.l + c.s <= 0) return <span className="muted">—</span>;
     return <span title={`Unmatched test-USDC: resting orders plus positions for sale${c.n ? ` (${c.n} listing${c.n === 1 ? "" : "s"})` : ""}. L = long side waiting, S = short side waiting.`}><span className="long">L {fmtAmt(c.l, 0)}</span> <span className="muted">·</span> <span className="short">S {fmtAmt(c.s, 0)}</span></span>;
   };
-  const tagOf = (r: UniRow) => dMap.has(r.mint) ? ["Listed", "active"] : (r as any).screen?.tier === "eligible" ? ["Candidate", "elig"] : ["Ineligible", "inelig"];
+  /** Exactly one compact derivatives status per row. */
+  const tagOf = (r: UniRow): [string, string, string] => {
+    const x = dMap.get(r.mint);
+    if (x) return x.m.account.paused ? ["Paused", "paused", "Market paused; trading is halted."] : x.d.orders + x.d.listings > 0 ? ["Active", "exec", "Active market with opposing orders or positions for sale."] : ["No opposing liquidity", "active", "Active market, but nothing is resting on either side yet."];
+    return (r as any).screen?.tier === "eligible" ? ["Eligible", "elig", "Eligible, no market yet. Activation required."] : ["Ineligible", "inelig", "Does not pass the eligibility screen."];
+  };
 
   const Row = ({ r, cand }: { r: UniRow; cand?: boolean }) => {
-    const listed = dMap.has(r.mint); const tier = (r as any).screen?.tier; const [tg, tc] = tagOf(r);
+    const listed = dMap.has(r.mint); const tier = (r as any).screen?.tier; const [tg, tc, tt] = tagOf(r);
     return (
       <tr className={cand ? "dim" : ""}>
         <td><Link href={`/trade/${r.mint}`} className="tok" style={{ textDecoration: "none" }}><TokenImg url={r.imageUrl} /><b style={{ fontWeight: 600 }}>{r.symbol}</b><span className="muted" style={{ maxWidth: 160, overflow: "hidden", textOverflow: "ellipsis" }}>{r.name}</span></Link></td>
@@ -159,7 +167,7 @@ export default function Markets() {
         <td className={`right num ${pctCls(r.change.h24)}`}>{fmtPct(r.change.h24)}</td>
         <td className="right num">{mcapCell(r)}</td>
         <td className="right num">{cand ? <span className="muted">—</span> : collCell(r)}</td>
-        {!cand && tab !== "Listed" && <td><span className={`badge ${tc}`}>{tg}</span></td>}
+        <td><span className={`badge ${tc}`} title={tt}>{tg}</span></td>
         <td className="right"><div className="row" style={{ justifyContent: "flex-end", gap: 6 }}>
           <Link className="btn sm ghost" href={`/trade/${r.mint}?mode=spot`} title="Spot: read-only Jupiter (mainnet) quote. Works for any token.">Spot</Link>
           {listed ? <>
@@ -170,7 +178,7 @@ export default function Markets() {
         </div></td>
       </tr>);
   };
-  const head = (cand?: boolean) => <><colgroup><col /><col style={{ width: 130 }} /><col style={{ width: 100 }} /><col style={{ width: 130 }} /><col style={{ width: 200 }} />{!cand && tab !== "Listed" && <col style={{ width: 100 }} />}<col style={{ width: 200 }} /></colgroup><thead><tr><th>Market</th><th className="right">Price</th>{th("change24h", "24h")}{th("mcap", "Market cap", "Circulating market cap; FDV shown when circulating is unavailable.")}{cand ? <th className="right">Counterparty collateral</th> : th("collateral", "Counterparty collateral", "Unmatched test-USDC waiting on each side (resting orders and positions for sale). Sortable on the Listed tab.")}{!cand && tab !== "Listed" && <th>Status</th>}<th className="right"></th></tr></thead></>;
+  const head = (cand?: boolean) => <><colgroup><col /><col style={{ width: 130 }} /><col style={{ width: 100 }} /><col style={{ width: 130 }} /><col style={{ width: 200 }} /><col style={{ width: 150 }} /><col style={{ width: 200 }} /></colgroup><thead><tr><th>Market</th><th className="right">Price</th>{th("change24h", "24h")}{th("mcap", "Market cap", "Circulating market cap; FDV shown when circulating is unavailable.")}{cand ? <th className="right">Counterparty collateral</th> : th("collateral", "Counterparty collateral", "Unmatched test-USDC waiting on each side (resting orders and positions for sale). Sortable on the Listed tab.")}<th>Derivatives</th><th className="right"></th></tr></thead></>;
   const candRows = (cands ?? []).filter((r) => !dMap.has(r.mint));
 
   return (
@@ -197,12 +205,22 @@ export default function Markets() {
 
       {(err || loadError) && <div className="notice err" style={{ margin: 12 }}>{err ? `Could not load token universe: ${err}` : `Could not load on-chain markets: ${loadError}`} <button className="btn sm" onClick={() => setRetry((x) => x + 1)}><RefreshCw size={12} /> Retry</button></div>}
 
+      {tab === "Listed" && opps.length > 0 && <div style={{ padding: "8px 12px", borderBottom: "1px solid var(--border)" }}>
+        <div className="small t2" style={{ marginBottom: 6 }}>Liquidity waiting · live, updates every 5s · collateral in test-USDC, notional = collateral × leverage</div>
+        <div className="row" style={{ gap: 8, overflowX: "auto", paddingBottom: 2 }}>
+          {opps.slice(0, 6).map((o) => <Link key={o.key} href={o.href} className="mcard" style={{ minWidth: 230, border: "1px solid var(--border)", borderRadius: 6 }}>
+            <div className="l1"><span>{dRows.get(o.mint)?.symbol ?? o.mint.slice(0, 4)}</span><span className="grow" /><span className={`badge ${o.waitingSide === "long" ? "exec" : "paused"}`}>{o.action}</span></div>
+            <div className="l2">{o.text}</div>
+            <div className="l2 num">{fmtAmt(o.collateral, 0)} collateral · {fmtAmt(o.notional, 0)} notional ({o.leverage}×)</div>
+          </Link>)}
+        </div></div>}
+
       <div className="tablewrap">
         <table className="t" style={{ tableLayout: "fixed" }}>
           {head()}
           <tbody>
             {rows.map((r) => <Row key={r.mint} r={r} />)}
-            {(serverTab ? loading : !loaded) && Array.from({ length: rows.length ? 2 : 8 }).map((_, i) => <tr key={"s" + i}><td><Skel w="140px" /></td>{Array.from({ length: tab === "Listed" ? 4 : 5 }).map((_, j) => <td key={j}><Skel w="60px" /></td>)}</tr>)}
+            {(serverTab ? loading : !loaded) && Array.from({ length: rows.length ? 2 : 8 }).map((_, i) => <tr key={"s" + i}><td><Skel w="140px" /></td>{Array.from({ length: 5 }).map((_, j) => <td key={j}><Skel w="60px" /></td>)}</tr>)}
           </tbody>
         </table>
         {loaded && !serverTab && !rows.length && <div className="empty">No deployed Counter markets on this deployment. Activate a candidate below.</div>}
@@ -219,7 +237,7 @@ export default function Markets() {
         <div className="secthead" style={{ marginTop: 8 }}>Candidates · activation required<span className="muted" style={{ fontWeight: 400 }}>eligible tokens with no Counter market yet</span></div>
         <div className="tablewrap"><table className="t" style={{ tableLayout: "fixed" }}>{head(true)}<tbody>
           {candRows.map((r) => <Row key={r.mint} r={r} cand />)}
-          {cands == null && Array.from({ length: 4 }).map((_, i) => <tr key={i}><td><Skel w="140px" /></td>{Array.from({ length: 4 }).map((_, j) => <td key={j}><Skel w="60px" /></td>)}</tr>)}
+          {cands == null && Array.from({ length: 4 }).map((_, i) => <tr key={i}><td><Skel w="140px" /></td>{Array.from({ length: 5 }).map((_, j) => <td key={j}><Skel w="60px" /></td>)}</tr>)}
         </tbody></table>
         {cands != null && !candRows.length && <div className="empty">No candidates in the current snapshot.</div>}</div>
       </>}

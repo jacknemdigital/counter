@@ -166,3 +166,16 @@ main.bleed > .panel { margin: 0; border-bottom: 1px solid var(--border); }
 
 .ledger td { height: 34px; }
 .ledger th { font-weight: 400; color: var(--muted); }
+
+/* v3: notifications bell, notification toasts, share/limit affordances */
+.bdot { position: absolute; top: -2px; right: -2px; min-width: 14px; height: 14px; padding: 0 3px; border-radius: 7px; background: var(--amber); color: #1a1100; font-size: 9px; font-weight: 700; display: inline-flex; align-items: center; justify-content: center; }
+.nmenu { left: auto; right: 0; width: 340px; top: 32px; }
+.ntoasts { position: fixed; left: 16px; bottom: 40px; z-index: 50; display: flex; flex-direction: column; gap: 8px; width: 320px; max-width: calc(100vw - 32px); }
+.ntoast { background: var(--elevated); border: 1px solid var(--border-strong); border-radius: 6px; padding: 10px 12px; font-size: 12px; }
+.book .r.hl, tr.hl td { background: rgba(224,162,59,.14); outline: 1px solid rgba(224,162,59,.5); outline-offset: -1px; }
+.book .r.dim { opacity: .55; }
+.book .r { grid-template-columns: 1fr 1fr 1fr 22px; align-items: center; }
+.book .hd { grid-template-columns: 1fr 1fr 1fr 22px; }
+.copyb { background: none; border: 0; color: var(--muted); cursor: pointer; padding: 0; display: inline-flex; justify-content: center; } .copyb:hover { color: var(--text); }
+.lbl-alert { font-size: 11px; color: var(--amber); }
+.book .hd span { white-space: nowrap; }

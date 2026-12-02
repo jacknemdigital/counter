@@ -10,6 +10,7 @@ import { explorerTx } from "../lib/client";
 import { isMint, fmtAmt, fmtPrice } from "../lib/format";
 import { TokenImg } from "./ui";
 import { useRowsFor } from "../lib/hooks";
+import { Notifier, Toasts, Bell } from "./Alerts";
 
 type SRow = { mint: string; symbol: string; name: string; imageUrl: string | null; priceUsd: number | null; tag: string };
 
@@ -84,6 +85,7 @@ function Nav() {
       <span className="grow" />
       <span className="pill tip" data-tip="Solana devnet. Test-USDC has no value.">Devnet</span>
       {owner && bal && <span className="bal num" title="Test-USDC (no value) and devnet SOL">{fmtAmt(bal.usdc, 2)} test-USDC</span>}
+      {mounted && <Bell />}
       {mounted ? <WalletMultiButton /> : <span style={{ width: 120 }} />}
     </header>
   );
@@ -117,6 +119,7 @@ export default function Shell({ children }: { children: ReactNode }) {
       <Nav />
       <main className={path === "/" || path.startsWith("/trade") ? "bleed" : ""}><Onboarding />{children}</main>
       <ToastView />
+      <Notifier /><Toasts />
       <footer className="statusbar">
         <span>Devnet · test-USDC has no value · trusted keeper oracle (not decentralized)</span>
         <span className="grow" />

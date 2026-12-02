@@ -47,3 +47,9 @@ export type UniRow = {
   poolCount?: number; poolAgeDays?: number | null; liquidityChangePct?: number | null; activityScore?: number;
   screen?: { tier: "eligible" | "watch" | "ineligible" | "insufficient"; factors: { key: string; label: string; value: any; status: string; detail: string }[] };
 };
+
+/** Seconds since the on-chain oracle price was last updated (null when never priced). */
+export function oracleAgeSecs(market: any, nowSecs: number = Math.floor(Date.now() / 1000)): number | null {
+  const t = market?.lastPriceTs ? Number(market.lastPriceTs.toString()) : 0;
+  return t > 0 ? Math.max(0, nowSecs - t) : null;
+}

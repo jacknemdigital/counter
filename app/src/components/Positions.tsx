@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { PublicKey } from "@solana/web3.js";
 import { useCounter } from "./CounterProvider";
 import { Dialog } from "./ui";
@@ -7,6 +7,7 @@ import { txs } from "../lib/tx";
 import { fromPrice, equity, USDC } from "../lib/client";
 import { fmtAmt, fmtPrice, short } from "../lib/format";
 import { Acc, tu, isLongSide, sideName } from "../lib/market";
+import { alertStore, addAlert, removeAlert, askBrowserNotify } from "../lib/store";
 
 export type PosView = { p: Acc; side: "long" | "short"; m: any; mpk: PublicKey; cps: number; eq: number | null; lockUntil: number; locked: boolean; listing?: Acc };
 
@@ -24,10 +25,19 @@ export function viewOf(p: Acc, owner: PublicKey | null, mkOf: Map<string, Acc>, 
 }
 
 const day = 86400;
-type Act = { kind: "sell" | "split" | "commit"; v: PosView } | null;
+type Act = { kind: "sell" | "split" | "commit" | "alert"; v: PosView; fromAlert?: boolean } | null;
 
-export default function PositionsTable({ rows, showMarket, symOf }: { rows: PosView[]; showMarket?: boolean; symOf?: (mpk: PublicKey) => string }) {
+export default function PositionsTable({ rows, showMarket, symOf, autoExit }: { rows: PosView[]; showMarket?: boolean; symOf?: (mpk: PublicKey) => string; autoExit?: string | null }) {
   const { run, busy, now } = useCounter();
+  const alerts = alertStore.use();
+  const [aDir, setADir] = useState<"above" | "below">("below");
+  // ?exit=<position>: opened from a price alert's "Exit now"; show the sell flow for that position once
+  const [autoDone, setAutoDone] = useState<string | null>(null);
+  useEffect(() => {
+    if (!autoExit || autoDone === autoExit) return;
+    const v = rows.find((r) => r.p.publicKey.toBase58() === autoExit);
+    if (v) { setAutoDone(autoExit); setAct({ kind: v.listing ? "alert" : "sell", v, fromAlert: true }); if (v.listing) setAct(null); }
+  }, [autoExit, rows, autoDone]);
   const [act, setAct] = useState<Act>(null);
   const [val, setVal] = useState("");
   const [date, setDate] = useState("");
@@ -38,6 +48,11 @@ export default function PositionsTable({ rows, showMarket, symOf }: { rows: PosV
     if (!act) return;
     const { v } = act;
     let ok = false;
+    if (act.kind === "alert") {
+      await askBrowserNotify();
+      addAlert({ mint: v.m.tokenMint.toBase58(), symbol: symOf?.(v.mpk) ?? short(v.m.tokenMint.toBase58()), position: v.p.publicKey.toBase58(), side: v.side, dir: aDir, price: Number(val) });
+      close(); return;
+    }
     if (act.kind === "sell") ok = await run("List position for sale", mp(v), (x) => txs.listExit(x, v.p, v.side, Number(val) > 0 ? Number(val) : 0));
     else if (act.kind === "split") ok = await run("Split position", mp(v), (x) => txs.split(x, mp(v), v.p, Number(val), v.m.positionCount.toNumber()));
     else { const until = Math.floor(new Date(date + "T23:59:59Z").getTime() / 1000); ok = await run("Commit lock", mp(v), (x) => txs.commitLock(x, v.p, until)); }
@@ -64,7 +79,7 @@ export default function PositionsTable({ rows, showMarket, symOf }: { rows: PosV
                 <td className="right num">{fmtPrice(fromPrice(v.p.account.entryPrice))}</td>
                 <td className="right num">{fmtPrice(fromPrice(v.m.price))}</td>
                 <td className="right num">{v.eq == null ? "—" : fmtAmt(v.eq)}</td>
-                <td className={`right num ${pnl == null ? "" : pnl >= 0 ? "long" : "short"}`}><span className="tip r" data-tip="Equity minus original collateral C. Excludes any price you paid when buying a transferred side.">{pnl == null ? "—" : (pnl >= 0 ? "+" : "") + fmtAmt(pnl)}</span></td>
+                <td className={`right num ${pnl == null ? "" : pnl >= 0 ? "long" : "short"}`}><span className="tip r" data-tip="Equity minus original collateral C. Excludes any price you paid when buying a transferred side.">{pnl == null ? "—" : (pnl >= 0 ? "+" : "") + fmtAmt(pnl)}{pnl != null && v.cps > 0 && <span className="small"> ({(pnl >= 0 ? "+" : "") + ((pnl / v.cps) * 100).toFixed(1)}%)</span>}</span></td>
                 <td className="small">
                   {v.listing && <span className="badge elig">For sale{v.listing.account.minProceeds.gtn(0) ? ` ≥ ${fmtAmt(tu(v.listing.account.minProceeds))}` : ""}</span>}{" "}
                   {v.side === "long" && v.lockUntil > 0 && <span className="tip" data-tip="Voluntary commitment: the long holder gave up early exit until this date. This is not a safety guarantee."><span className="badge watch">{v.locked ? "Committed until " : "Lock expired "}{new Date(v.lockUntil * 1000).toLocaleDateString()}</span></span>}
@@ -76,6 +91,7 @@ export default function PositionsTable({ rows, showMarket, symOf }: { rows: PosV
                   <button className="btn sm" disabled={busy} onClick={() => setAct({ kind: "split", v })}>Split</button>
                   <span className="tip r" data-tip={v.locked ? "Your long is committed; you cannot settle early (the counterparty can)." : "Settle closes both sides of the matched pair at the current reference price."}><button className="btn sm" disabled={busy || v.locked} onClick={() => run("Settle", mp(v), (x) => txs.settle(x, mp(v), v.p))}>Settle</button></span>
                   {v.side === "long" && <button className="btn sm" disabled={busy} onClick={() => setAct({ kind: "commit", v })}>Commit</button>}
+                  <span className="tip r" data-tip="Local price alert (browser only, fires while Counter is open). Not a stop order."><button className="btn sm" onClick={() => { setADir(v.side === "long" ? "below" : "above"); setVal(""); setAct({ kind: "alert", v }); }}>Alert{alerts.filter((a) => a.position === v.p.publicKey.toBase58() && a.side === v.side && !a.triggeredAt).length ? " •" : ""}</button></span>
                 </div></td>
               </tr>);
           })}
@@ -83,8 +99,14 @@ export default function PositionsTable({ rows, showMarket, symOf }: { rows: PosV
         </tbody>
       </table>
       {act && (
-        <Dialog title={act.kind === "sell" ? "Sell this side" : act.kind === "split" ? "Split position" : "Commit lock (long)"} onClose={close}>
+        <Dialog title={act.kind === "sell" ? (act.fromAlert ? "Exit now: sell this side" : "Sell this side") : act.kind === "split" ? "Split position" : act.kind === "alert" ? "Price alert" : "Commit lock (long)"} onClose={close}>
           <div className="stack">
+            {act.kind === "sell" && act.fromAlert && <div className="notice warn">Opened from a price alert. Exits are not automatic: this lists your side at the mark and needs a buyer, or you can settle, which closes both sides of the pair at the current reference price.</div>}
+            {act.kind === "alert" && (() => { const pk = act.v.p.publicKey.toBase58(); const mine = alerts.filter((a) => a.position === pk && a.side === act.v.side); const ref = fromPrice(act.v.m.price); return <>
+              <div className="notice warn">Alert only — Counter has no automatic stop orders; exits require a buyer or settlement. Alerts are stored in this browser and fire only while Counter is open.</div>
+              <div className="seg"><button className={aDir === "below" ? "on" : ""} onClick={() => setADir("below")}>Reference falls to</button><button className={aDir === "above" ? "on" : ""} onClick={() => setADir("above")}>rises to</button></div>
+              <div className="field" style={{ marginTop: 0 }}><label>Alert price, USD (reference now {fmtPrice(ref)})</label><input inputMode="decimal" value={val} onChange={(e) => setVal(e.target.value)} placeholder={fmtPrice(ref * (aDir === "below" ? 0.9 : 1.1))} /></div>
+              {mine.map((a) => <div key={a.id} className="row small"><span className="grow">{a.dir} {fmtPrice(a.price)}{a.triggeredAt ? " · triggered" : ""}</span><button className="btn sm ghost" onClick={() => removeAlert(a.id)}>Remove</button></div>)}</>; })()}
             {act.kind === "sell" && <>
               <div className="notice">Listing offers your {act.v.side} side at the current on-chain reference price. A buyer pays your side equity (now {act.v.eq == null ? "—" : fmtAmt(act.v.eq)} test-USDC) and takes over the original terms. Your counterparty is unaffected. Can&apos;t be taken if equity is below 25% of C ({fmtAmt(act.v.cps * 0.25)}).</div>
               <div className="field" style={{ marginTop: 0 }}><label>Minimum proceeds, test-USDC (optional)</label><input inputMode="decimal" value={val} onChange={(e) => setVal(e.target.value)} placeholder="0 = any price at mark" /></div></>}
@@ -94,7 +116,8 @@ export default function PositionsTable({ rows, showMarket, symOf }: { rows: PosV
             {act.kind === "commit" && <>
               <div className="notice warn">You give up early exit and early settling on this long until the date. It can only be extended, max 365 days. This is a commitment, not a safety badge.</div>
               <div className="field" style={{ marginTop: 0 }}><label>Locked until</label><input type="date" min={minDate} max={maxDate} value={date} onChange={(e) => setDate(e.target.value)} /></div></>}
-            <button className="btn block" disabled={busy || (act.kind === "commit" ? !date : act.kind === "split" ? !(Number(val) > 0 && Number(val) < act.v.cps) : false)} onClick={doAct}>Confirm</button>
+            <button className="btn block" disabled={busy || (act.kind === "commit" ? !date : act.kind === "split" ? !(Number(val) > 0 && Number(val) < act.v.cps) : act.kind === "alert" ? !(Number(val) > 0) : false)} onClick={doAct}>{act.kind === "alert" ? "Set alert" : act.fromAlert ? "List at mark" : "Confirm"}</button>
+            {act.kind === "sell" && act.fromAlert && <button className="btn block" disabled={busy || act.v.locked} onClick={async () => { if (await run("Settle", mp(act.v), (x) => txs.settle(x, mp(act.v), act.v.p))) close(); }}>Settle instead (closes both sides)</button>}
           </div>
         </Dialog>
       )}

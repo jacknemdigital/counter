@@ -74,7 +74,9 @@ export async function GET(req: Request) {
   const limit = Math.min(200, Math.max(1, parseInt(sp.get("limit") ?? "100") || 100));
   if (!isPk(market) && !isPk(owner)) return NextResponse.json({ error: "market or owner required" }, { status: 400 });
   const key = `${market ?? ""}|${owner ?? ""}|${limit}`;
-  const hit = cache.get(key);
+  let hit = cache.get(key);
+  // fresh=1 (after a confirmed tx) skips the cache at most once per 3s per key
+  if (sp.get("fresh") === "1" && hit && Date.now() - (lastFresh.get(key) ?? 0) > 3000) { lastFresh.set(key, Date.now()); hit = { ts: 0, data: hit.data }; }
   if (hit && Date.now() - hit.ts < 30_000) return NextResponse.json(hit.data);
   // stale-while-revalidate: public RPCs are slow/rate-limited, so serve a recent copy and refresh in the background
   if (hit && Date.now() - hit.ts < 600_000) { if (!inflight.has(key)) { const pr = compute(market, owner, limit, key).catch(() => {}).finally(() => inflight.delete(key)); inflight.set(key, pr); } return NextResponse.json(hit.data); }
@@ -87,6 +89,7 @@ export async function GET(req: Request) {
   } catch (e: any) { return NextResponse.json({ ...pending, pending: false, error: "activity temporarily unavailable (RPC)" }, { status: 503 }); }
 }
 const inflight = new Map<string, Promise<any>>();
+const lastFresh = new Map<string, number>();
 
 async function compute(market: string | null, owner: string | null, limit: number, key: string) {
   {

@@ -2,7 +2,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { PublicKey } from "@solana/web3.js";
 import { useRouter, useSearchParams } from "next/navigation";
-import { ChevronDown, ChevronRight, RefreshCw, Info, ExternalLink, ShieldAlert } from "lucide-react";
+import { ChevronDown, ChevronRight, RefreshCw, Info, ExternalLink, ShieldAlert, Link2, Check, Star } from "lucide-react";
+import { watchStore, toggleWatch, linkFor } from "../lib/store";
 import { buildLedger, LedgerTable, TopTraders } from "./Ledger";
 import Chart from "./Chart";
 import PositionsTable, { viewOf } from "./Positions";
@@ -14,6 +15,11 @@ import { compactUsd, fmtPrice, fmtPct, fmtAmt, short, ago } from "../lib/format"
 import { Acc, tu, isLongSide, sideName, restrictedOf, PAUSE_REASON, demandFor } from "../lib/market";
 import { useRowsFor, useLocal } from "../lib/hooks";
 import { useSpot, SpotPanel, SpotBook } from "./Spot";
+
+function CopyLink({ params, mint, label = "Copy link" }: { params?: Record<string, string>; mint: string; label?: string }) {
+  const [ok, setOk] = useState(false);
+  return <button className="copyb" title={label} aria-label={label} onClick={(e) => { e.stopPropagation(); const u = linkFor(mint, params); (navigator.clipboard?.writeText(u) ?? Promise.reject()).catch(() => { window.prompt("Copy link", u); }); setOk(true); setTimeout(() => setOk(false), 1500); }}>{ok ? <Check size={12} className="long" /> : <Link2 size={12} />}</button>;
+}
 
 type Tab = "pos" | "ord" | "trades" | "top" | "oracle" | "dev" | "act";
 
@@ -38,7 +44,9 @@ export default function Trade({ mint }: { mint: string }) {
   const [actErr, setActErr] = useState<string | null>(null);
   const [oracle, setOracle] = useState<any>(null);
 
-  const sp = useSearchParams(); const sideQ = sp.get("side");
+  const sp = useSearchParams(); const sideQ = sp.get("side"); const orderQ = sp.get("order"); const listingQ = sp.get("listing"); const exitQ = sp.get("exit");
+  const watch = watchStore.use(); const watched = watch.includes(mint);
+  const [refetch, setRefetch] = useState(0);
   const [side, setSide] = useState<"long" | "short">(sideQ === "short" ? "short" : "long");
   const [mode, setMode] = useState<"take" | "place">("take");
   const [mOpen, setMOpen] = useState(false);
@@ -98,7 +106,12 @@ export default function Trade({ mint }: { mint: string }) {
     }).catch((e) => { if (!dead) setActErr(e.message); });
     go(); const t = setInterval(go, 30000);
     return () => { dead = true; clearInterval(t); if (retry) clearTimeout(retry); };
-  }, [mpk?.toBase58(), tab]); // eslint-disable-line
+  }, [mpk?.toBase58(), tab, refetch]); // eslint-disable-line
+  // after any transaction settles (confirmed or failed) refresh bottom-panel activity now and again once the indexer catches up
+  useEffect(() => {
+    if (!activity.length) return; setRefetch((x) => x + 1);
+    const t = setTimeout(() => setRefetch((x) => x + 1), 6000); return () => clearTimeout(t);
+  }, [activity.length]); // eslint-disable-line
 
   const L = m ? m.leverageBps / 10000 : 1;
   const p0 = m ? fromPrice(m.price) : 0;
@@ -124,15 +137,18 @@ export default function Trade({ mint }: { mint: string }) {
   const free = user ? tu(user.free) : 0;
   const lo = m ? tu(m.minCollateral) : 0, hi = m ? tu(m.maxOrderCollateral) : 0;
   const floor = side === "long" ? p0 * (1 - 1 / L) : p0 * (1 + 1 / L);
+  /** On-chain rule: a resting long fills only while oracle <= limit; a resting short only while oracle >= limit; 0 = any. */
+  const fillableNow = (o: Acc) => o.account.limitPrice.isZero() || (isLongSide(o.account.side) ? p0 <= fromPrice(o.account.limitPrice) : p0 >= fromPrice(o.account.limitPrice));
   const compatible = useMemo(() => {
-    const opp = side === "long" ? shorts : longs; // taking resting shorts to go long; resting longs to go short
+    const opp0 = side === "long" ? shorts : longs;
+    const opp = orderQ ? [...opp0.filter((o) => o.publicKey.toBase58() === orderQ), ...opp0.filter((o) => o.publicKey.toBase58() !== orderQ)] : opp0; // shared order is the first fill source // taking resting shorts to go long; resting longs to go short
     return opp.filter((o) => {
       if (owner && o.account.owner.equals(owner)) return false;
       const lim = fromPrice(o.account.limitPrice);
       if (o.account.limitPrice.isZero()) return true;
       return isLongSide(o.account.side) ? p0 <= lim : p0 >= lim; // long maker pays up to limit; short maker wants at least limit
     });
-  }, [side, shorts, longs, owner, p0]);
+  }, [side, shorts, longs, owner, p0, orderQ]);
   const plan = useMemo(() => {
     let left = collN > 0 ? collN : 0; const fills: { ord: Acc; amount: number }[] = [];
     for (const o of compatible) {
@@ -147,10 +163,27 @@ export default function Trade({ mint }: { mint: string }) {
   const availOpp = compatible.reduce((s, o) => s + tu(o.account.remaining), 0);
   // ?side= preselects the side; open in Post mode when there is no real opposing liquidity to take
   useEffect(() => {
-    if (!loaded || !deployed || (sideQ !== "long" && sideQ !== "short")) return;
+    if (!loaded || !deployed || orderQ || (sideQ !== "long" && sideQ !== "short")) return;
     const k = mint + ":" + sideQ; if (fixed === k) return;
     setFixed(k); setSide(sideQ); setMode(compatible.length ? "take" : "place");
   }, [loaded, deployed, sideQ, mint, compatible.length]); // eslint-disable-line
+  // ?order=<pubkey>: preselect Take with the opposite side, size = that order, and highlight it in the book
+  const sharedOrder = useMemo(() => (orderQ ? mOrders.find((o) => o.publicKey.toBase58() === orderQ) ?? null : null), [orderQ, mOrders]);
+  const [orderDone, setOrderDone] = useState<string | null>(null);
+  useEffect(() => {
+    if (!orderQ || !loaded || !deployed || orderDone === orderQ) return;
+    setOrderDone(orderQ);
+    if (sharedOrder) {
+      setSide(isLongSide(sharedOrder.account.side) ? "short" : "long"); setMode("take"); setColl(String(tu(sharedOrder.account.remaining)));
+      setTimeout(() => document.getElementById("ord-" + orderQ)?.scrollIntoView({ block: "center", behavior: "smooth" }), 300);
+    }
+  }, [orderQ, loaded, deployed, sharedOrder, orderDone]);
+  const [listDone, setListDone] = useState<string | null>(null);
+  useEffect(() => {
+    if (!listingQ || !loaded || !deployed || listDone === listingQ || !mListings.some((l) => l.publicKey.toBase58() === listingQ)) return;
+    setListDone(listingQ); setTimeout(() => document.getElementById("lst-" + listingQ)?.scrollIntoView({ block: "center", behavior: "smooth" }), 300);
+  }, [listingQ, loaded, deployed, mListings, listDone]);
+  useEffect(() => { if (exitQ) setTab("pos"); }, [exitQ]);
 
   const sideBlocked = side === "short" && iAmRestricted ? "This wallet is an identified developer; the program rejects any order or fill that makes you short." : null;
   const priceBlocked = paused ? PAUSE_REASON[m?.pauseReason ?? 1] || "Market paused" : stale ? "Reference price is stale; refresh it first." : null;
@@ -222,6 +255,8 @@ export default function Trade({ mint }: { mint: string }) {
             </div>}
           </div>
         ) : <div className="row"><TokenImg url={row?.imageUrl} size={24} /><span style={{ fontSize: 15, fontWeight: 600 }}>{sym || name}</span></div>}
+        <button className={`star ${watched ? "on" : ""}`} aria-pressed={watched} aria-label={watched ? "Remove from watchlist" : "Add to watchlist"} title={watched ? "Remove from watchlist" : "Watch: notify me about new orders on this market"} onClick={() => toggleWatch(mint)}><Star size={14} fill={watched ? "currentColor" : "none"} /></button>
+        {deployed && <CopyLink mint={mint} label="Copy market link" />}
         <div className="stat"><span className={`bigprice num ${m ? "tip" : ""}`} data-tip={m ? `On-chain reference price (oracle): ${m.lastSources} pool${m.lastSources === 1 ? "" : "s"}, ±${conf.toFixed(1)}%. Counter fills at this price.` : undefined}>{fmtPrice(m ? p0 : spot)}</span><span className="l">{m ? "Reference" : "Spot"}</span></div>
         {stat("24h", <span className={h24 == null ? "" : h24 >= 0 ? "long" : "short"}>{fmtPct(h24)}</span>)}
         {m && stat("Spot", <span className="t2">{fmtPrice(spot)}</span>, "CoinGecko spot price (deepest DEX pool)")}
@@ -240,6 +275,8 @@ export default function Trade({ mint }: { mint: string }) {
         </span>
         {m && <span className="muted small" title="Leverage fixed per market">{L.toFixed(1)}×</span>}
       </div>
+      {orderQ && deployed && !sharedOrder && <div className="notice" style={{ margin: 8 }}>The shared order is no longer on the book (filled or cancelled).</div>}
+      {orderQ && sharedOrder && !fillableNow(sharedOrder) && <div className="notice warn" style={{ margin: 8 }}>The shared order is not fillable at the current reference price ({fmtPrice(p0)}) because of its limit; the program will not fill it now.</div>}
       {paused && <div className="notice warn" style={{ margin: 8 }}>{PAUSE_REASON[m.pauseReason] || "Market paused"}. New orders, fills and exits are blocked until the price recovers or an admin resumes.</div>}
 
       <div className="mrow">
@@ -250,7 +287,7 @@ export default function Trade({ mint }: { mint: string }) {
         </>) : deployed ? (<>
           <div className="book">
             <div className="panel-h" style={{ color: "var(--text)" }}>Order book{dataTs > 0 && <span className={`small ${now * 1000 - dataTs > 30_000 ? "amber" : "t2"}`} style={{ marginLeft: 8, fontWeight: 400, }}>{now * 1000 - dataTs > 30_000 ? `${Math.round((now * 1000 - dataTs) / 1000)}s old (RPC delayed)` : "live"}</span>}</div>
-            <div className="hd"><span>Size</span><span className="right">Limit</span><span className="right">Maker</span></div>
+            <div className="hd"><span>Size</span><span className="right tip r" data-tip="Limit (oracle) price, enforced on-chain at fill time. A long fills only while the reference price ≤ limit; a short only while it ≥ limit.">Limit (oracle)</span><span className="right">Maker</span><span /></div>
             <div className="small muted" style={{ padding: "4px 12px 2px" }}>Shorts · resting</div>
             {shorts.length ? shorts.map((o) => bookRow(o, "short")) : <div className="muted small" style={{ padding: "2px 12px" }}>none</div>}
             <div className="mid"><span className="num">{fmtPrice(p0)}</span><span className="muted small">reference</span></div>
@@ -258,11 +295,11 @@ export default function Trade({ mint }: { mint: string }) {
             {longs.length ? longs.map((o) => bookRow(o, "long")) : <div className="muted small" style={{ padding: "2px 12px" }}>none</div>}
             {!mOrders.length && <div className="empty" style={{ padding: 12 }}>No resting orders. Post the first long or short.</div>}
             <div className="subtle-h" style={{ borderTop: "1px solid var(--border)", marginTop: 6 }}>Positions for sale</div>
-            {mListings.length ? <table className="t compact" style={{ fontSize: 11 }}><thead><tr><th>Side</th><th className="right">C</th><th className="right">Price (equity)</th><th className="right">Min</th><th></th></tr></thead><tbody>
+            {mListings.length ? <table className="t compact" style={{ fontSize: 11 }}><thead><tr><th>Side</th><th className="right">C</th><th className="right">Price (equity)</th><th className="right">Min</th><th></th><th></th></tr></thead><tbody>
               {mListings.map((l) => { const i = listingInfo(l); return (
-                <tr key={l.publicKey.toBase58()}><td className={i.s}>{i.s === "long" ? "Long" : "Short"}</td><td className="right num">{fmtAmt(i.cps)}</td>
+                <tr key={l.publicKey.toBase58()} id={"lst-" + l.publicKey.toBase58()} className={listingQ === l.publicKey.toBase58() ? "hl" : ""}><td className={i.s}>{i.s === "long" ? "Long" : "Short"}</td><td className="right num">{fmtAmt(i.cps)}</td>
                   <td className="right num">{i.e == null ? "—" : fmtAmt(i.e)}</td><td className="right num">{l.account.minProceeds.isZero() ? "—" : fmtAmt(tu(l.account.minProceeds))}</td>
-                  <td className="right"><span className="tip r" data-tip={i.reason ?? `Pay current equity (max ${i.e == null ? "—" : fmtAmt(i.e * 1.01)} with 1% slippage); take over the ${i.s} with original terms.`}><button className="btn sm" disabled={busy || !!i.reason} onClick={() => buyListing(l)}>Buy</button></span></td></tr>); })}</tbody></table>
+                  <td className="right"><span className="tip r" data-tip={i.reason ?? `Pay current equity (max ${i.e == null ? "—" : fmtAmt(i.e * 1.01)} with 1% slippage); take over the ${i.s} with original terms.`}><button className={`btn sm ${listingQ === l.publicKey.toBase58() && !i.reason ? "long" : ""}`} disabled={busy || !!i.reason} onClick={() => buyListing(l)}>Buy</button></span></td><td><CopyLink mint={mint} params={{ side: i.s, listing: l.publicKey.toBase58() }} /></td></tr>); })}</tbody></table>
               : <div className="muted small" style={{ padding: "2px 12px 10px" }}>None. Holders can list a side to exit at the current mark.</div>}
           </div>
           <div>
@@ -276,7 +313,8 @@ export default function Trade({ mint }: { mint: string }) {
                 <div className="inwrap"><input id="amt" inputMode="decimal" value={coll} onChange={(e) => setColl(e.target.value)} placeholder="0.00" />
                   <button className="btn sm max" onClick={() => setColl(String(Math.floor(Math.min(free, mode === "place" ? hi : Math.max(availOpp, 0) || free) * 1e6) / 1e6))}>Max</button></div></div>
               {mode === "place" && availOpp <= 0 && <div className="muted small" style={{ marginTop: 8 }}>No {side === "long" ? "short" : "long"} orders to take: your {side} order will rest until matched.</div>}
-              {mode === "place" && <div className="field"><label htmlFor="lim">Limit price, USD (optional; blank = any)</label><input id="lim" inputMode="decimal" value={limit} onChange={(e) => setLimit(e.target.value)} placeholder={side === "long" ? "fills only if oracle ≤ limit" : "fills only if oracle ≥ limit"} /></div>}
+              {mode === "place" && <div className="field"><label htmlFor="lim" className="tip" data-tip={side === "long" ? "Your long fills only while the on-chain reference price ≤ limit; enforced by the program at fill time. Blank = any price." : "Your short fills only while the on-chain reference price ≥ limit; enforced by the program at fill time. Blank = any price."}>Limit (oracle) price, USD · optional <Info size={11} style={{ verticalAlign: "-1px" }} /></label><input id="lim" inputMode="decimal" value={limit} onChange={(e) => setLimit(e.target.value)} placeholder={side === "long" ? "fills only if oracle ≤ limit" : "fills only if oracle ≥ limit"} />
+                <div className="muted small" style={{ marginTop: 4 }}>{side === "long" ? "Long fills only while the oracle ≤ limit" : "Short fills only while the oracle ≥ limit"}. Enforced on-chain; reference now {fmtPrice(p0)}.{limit.trim() && Number(limit) > 0 && (side === "long" ? p0 > Number(limit) : p0 < Number(limit)) ? <span className="amber"> Not fillable at the current price; it will rest.</span> : null}</div></div>}
 
               {mode === "take" && <div style={{ marginTop: 12 }}>
                 {availOpp <= 0 ? <div className="notice">No {side === "long" ? "short" : "long"} orders to take. <button className="btn sm" style={{ marginLeft: 6 }} onClick={() => setMode("place")}>Post {side} order</button></div>
@@ -364,14 +402,15 @@ export default function Trade({ mint }: { mint: string }) {
             <button className={tab === "act" ? "on" : ""} onClick={() => pickTab("act")}>Activity</button>
           </div>
           <div style={{ overflow: "auto", minHeight: 120 }}>
-            {tab === "pos" && (!owner ? <div className="empty">Connect a wallet to see your positions.</div> : <PositionsTable rows={myPos} />)}
+            {tab === "pos" && (!owner ? <div className="empty">Connect a wallet to see your positions.</div> : <PositionsTable rows={myPos} autoExit={exitQ} symOf={() => sym || name} />)}
             {tab === "ord" && (!owner ? <div className="empty">Connect a wallet to see your orders.</div> :
-              <table className="t compact"><thead><tr><th>Side</th><th className="right">Remaining</th><th className="right">Original</th><th className="right">Limit</th><th></th></tr></thead>
+              <table className="t compact"><thead><tr><th>Side</th><th className="right">Remaining</th><th className="right">Original</th><th className="right">Limit (oracle)</th><th>Status</th><th></th></tr></thead>
                 <tbody>{myOrders.map((o) => <tr key={o.publicKey.toBase58()}><td className={sideName(o.account.side)}>{isLongSide(o.account.side) ? "Long" : "Short"}</td>
                   <td className="right num">{fmtAmt(tu(o.account.remaining), 6)}</td><td className="right num">{fmtAmt(tu(o.account.collateral), 6)}</td>
                   <td className="right num">{o.account.limitPrice.isZero() ? "Any" : fmtPrice(fromPrice(o.account.limitPrice))}</td>
+                  <td className="small">{fillableNow(o) ? <span className="muted">Resting</span> : <span className="amber">Not fillable at current price</span>}</td>
                   <td className="right"><button className="btn sm" disabled={busy} onClick={() => run("Cancel order", mpk!, (x) => txs.cancelOrder(x, mpk!, o.publicKey))}>Cancel</button></td></tr>)}
-                  {!myOrders.length && <tr><td colSpan={5}><div className="empty">No open orders.</div></td></tr>}</tbody></table>)}
+                  {!myOrders.length && <tr><td colSpan={6}><div className="empty">No open orders.</div></td></tr>}</tbody></table>)}
             {tab === "trades" && (actErr ? <div className="notice err" style={{ margin: 12 }}>Could not load activity: {actErr}</div> : !act ? <div className="empty">Loading on-chain trades…</div> :
               <LedgerTable legs={ledger} owner={owner?.toBase58() ?? null} refPrice={m ? BigInt(m.price.toString()) : 0n} filter={walletFilter} onFilter={setWalletFilter} />)}
             {tab === "top" && (actErr ? <div className="notice err" style={{ margin: 12 }}>Could not load activity: {actErr}</div> : !act ? <div className="empty">Loading traders…</div> :
@@ -418,12 +457,13 @@ export default function Trade({ mint }: { mint: string }) {
   }
 
   function bookRow(o: Acc, s: "long" | "short") {
-    const k = o.publicKey.toBase58(); const mine = !!owner && o.account.owner.equals(owner);
+    const k = o.publicKey.toBase58(); const mine = !!owner && o.account.owner.equals(owner); const fillable = fillableNow(o);
     return (
-      <div key={k} className="r" style={{ cursor: mine ? "default" : "pointer" }} onClick={() => { if (!mine) { setSide(s === "long" ? "short" : "long"); setMode("take"); setColl(String(tu(o.account.remaining))); } }} title={mine ? "Your order" : "Click to take this order"}>
+      <div key={k} id={"ord-" + k} className={`r ${orderQ === k ? "hl" : ""} ${fillable ? "" : "dim"}`} style={{ cursor: mine ? "default" : "pointer" }} onClick={() => { if (!mine) { setSide(s === "long" ? "short" : "long"); setMode("take"); setColl(String(tu(o.account.remaining))); } }} title={mine ? "Your order" : fillable ? "Click to take this order" : `Not fillable at current price: ${s === "long" ? "long fills only while oracle ≤ limit" : "short fills only while oracle ≥ limit"}`}>
         <span className={`num ${s}`}>{fmtAmt(tu(o.account.remaining), 4)}</span>
-        <span className="right num">{o.account.limitPrice.isZero() ? "Any" : fmtPrice(fromPrice(o.account.limitPrice))}</span>
+        <span className="right num">{o.account.limitPrice.isZero() ? "Any" : fmtPrice(fromPrice(o.account.limitPrice))}{!fillable && <span className="amber small tip r" data-tip="The oracle is beyond this order's limit; the program will not fill it at the current price."> · not fillable</span>}</span>
         <span className="right mono">{mine ? "You" : short(o.account.owner.toBase58())}</span>
+        <span className="right"><CopyLink mint={mint} params={{ side: s, order: k }} /></span>
       </div>);
   }
 }

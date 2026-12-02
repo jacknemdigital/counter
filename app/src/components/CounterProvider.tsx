@@ -2,10 +2,12 @@
 import { createContext, ReactNode, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import * as anchor from "@anchor-lang/core";
 import { useConnection, useWallet } from "@solana/wallet-adapter-react";
+import { usePathname } from "next/navigation";
 import { PublicKey, Transaction, TransactionInstruction } from "@solana/web3.js";
 import idl from "../idl/longtail.json";
 import type { Longtail } from "../idl/longtail";
 import { pdas, fmtErr, USDC, USDC_MINT_STR, PROGRAM_ID } from "../lib/client";
+import { oracleAgeSecs } from "../lib/market";
 import { mapError, Ctx } from "../lib/tx";
 
 export type Acc<T = any> = { publicKey: PublicKey; account: T };
@@ -16,6 +18,8 @@ type Ctxt = {
   program: anchor.Program<Longtail>; P: ReturnType<typeof pdas>; owner: PublicKey | null; usdcMint: PublicKey | null;
   markets: Acc[]; orders: Acc[]; positions: Acc[]; users: Acc[]; listings: Acc[]; listingPos: Map<string, any>; cfg: { createMarketEnabled: boolean; maxAutoMarkets: number }; loaded: boolean; dataTs: number; loadError: string | null;
   bal: { sol: number; usdc: number } | null; now: number; reload: (fresh?: boolean) => Promise<void>;
+  /** Increments after every confirmed/failed tx (and oracle auto-refresh); Trade can depend on it to refetch /api/activity?fresh=1. */
+  activityBump: number; bumpActivity: () => void;
   toast: Toast | null; dismissToast: () => void; busy: boolean; activity: Activity[];
   /** Runs an action with toast lifecycle; f receives a tx context (owner required). */
   run: (label: string, market: PublicKey | null, f: (c: Ctx) => Promise<string | string[]>, needsWallet?: boolean) => Promise<boolean>;
@@ -52,6 +56,10 @@ export default function CounterProvider({ children }: { children: ReactNode }) {
   const [busy, setBusy] = useState(false);
   const [activity, setActivity] = useState<Activity[]>([]);
   const tid = useRef(0);
+  const [activityBump, setActivityBump] = useState(0);
+  const bumpActivity = useCallback(() => setActivityBump((x) => x + 1), []);
+  const pathname = usePathname();
+  const pushed = useRef(new Map<string, number>());
 
   const [positions, setPositions] = useState<Acc[]>([]);
   const [users, setUsers] = useState<Acc[]>([]);
@@ -83,13 +91,29 @@ export default function CounterProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => { reload(); }, [reload]);
   useEffect(() => { const t = setInterval(() => setNow(Math.floor(Date.now() / 1000)), 5000); return () => clearInterval(t); }, []);
-  // poll /api/chain every 10s, paused while the tab is hidden
+  // poll /api/chain every 5s (server cache absorbs it), paused while the tab is hidden
   useEffect(() => {
     const tick = () => { if (document.visibilityState === "visible") reload(); };
-    const t = setInterval(tick, 10000);
+    const t = setInterval(tick, 5000);
     document.addEventListener("visibilitychange", tick);
     return () => { clearInterval(t); document.removeEventListener("visibilitychange", tick); };
   }, [reload]);
+  // Oracle auto-refresh: on a deployed market page, when the price is older than 80% of maxStalenessSecs, ask the keeper endpoint
+  // to push once (client de-dupe 2 min per mint; the server throttle stays authoritative; 429 ignored silently).
+  const mintInPath = useMemo(() => /^\/trade\/([1-9A-HJ-NP-Za-km-z]{32,44})/.exec(pathname || "")?.[1] ?? null, [pathname]);
+  useEffect(() => {
+    if (!mintInPath || !loaded) return;
+    const m = markets.find((x) => x.account.tokenMint.toBase58() === mintInPath);
+    if (!m || m.account.paused) return;
+    const age = oracleAgeSecs(m.account, now);
+    const limit = Number(m.account.maxStalenessSecs) * 0.8;
+    if (age == null || age < limit) return;
+    const last = pushed.current.get(mintInPath) ?? 0;
+    if (Date.now() - last < 120_000) return;
+    pushed.current.set(mintInPath, Date.now());
+    fetch("/api/push-price", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ mint: mintInPath }) })
+      .then((r) => { if (r.ok) { reload(true); bumpActivity(); } }).catch(() => {});
+  }, [mintInPath, markets, loaded, now, reload, bumpActivity]);
   useEffect(() => { fetch("/api/config").then((r) => r.json()).then((j) => setCfg({ createMarketEnabled: !!j.createMarketEnabled, maxAutoMarkets: j.maxAutoMarkets ?? 25 })).catch(() => {}); }, []);
 
   const run: Ctxt["run"] = async (label, market, f, needsWallet = true) => {
@@ -131,12 +155,14 @@ export default function CounterProvider({ children }: { children: ReactNode }) {
       const sigs = Array.isArray(r) ? r : [r];
       setToast({ id, label, state: "confirmed", sigs });
       setActivity((a) => [{ ts: Date.now(), label, sigs, ok: true, market: market?.toBase58() }, ...a]);
+      bumpActivity();
       await reload(true);
       setBusy(false);
       return true;
     } catch (e) {
       const error = mapError(fmtErr(e));
       setToast({ id, label, state: "failed", sigs: sigsSoFar, error });
+      bumpActivity();
       reload(true).catch(() => {}); // failures are often caused by stale state: refresh immediately
       setActivity((a) => [{ ts: Date.now(), label, sigs: sigsSoFar, ok: false, market: market?.toBase58(), error }, ...a]);
       setBusy(false);
@@ -150,7 +176,7 @@ export default function CounterProvider({ children }: { children: ReactNode }) {
     return j;
   };
   return (
-    <C.Provider value={{ program, P, owner, usdcMint, markets, orders, positions, users, listings, listingPos, cfg, loaded, loadError, dataTs, bal, now, reload, toast, dismissToast: () => setToast(null), busy, activity, run, post }}>
+    <C.Provider value={{ program, P, owner, usdcMint, markets, orders, positions, users, listings, listingPos, cfg, loaded, loadError, dataTs, bal, now, reload, activityBump, bumpActivity, toast, dismissToast: () => setToast(null), busy, activity, run, post }}>
       {children}
     </C.Provider>
   );
