@@ -27,28 +27,40 @@ async function throttle() {
   last = Date.now();
 }
 
-/** GET with on-disk cache (ttlSec) and one retry on 429. */
+/** GET with on-disk cache (ttlSec), bounded retries on 429/5xx/network errors, and stale-if-error:
+ *  if the upstream fails and any cached copy exists (even expired), that copy is returned. */
 export async function cgGet(p: string, ttlSec = 60): Promise<any> {
   const key = crypto.createHash("sha1").update(BASE + p).digest("hex");
   const file = path.join(CACHE_DIR, key + ".json");
+  let stale: any = undefined;
   try {
     const st = fs.statSync(file);
-    if (Date.now() - st.mtimeMs < ttlSec * 1000) return JSON.parse(fs.readFileSync(file, "utf8"));
+    const cached = JSON.parse(fs.readFileSync(file, "utf8"));
+    if (Date.now() - st.mtimeMs < ttlSec * 1000) return cached;
+    stale = cached;
   } catch {}
-  for (let attempt = 0; attempt < 2; attempt++) {
+  let lastErr = "";
+  for (let attempt = 0; attempt < 3; attempt++) {
+    if (attempt > 0) await new Promise((r) => setTimeout(r, attempt === 1 ? 1_000 : 3_000));
     await throttle();
-    const res = await fetch(BASE + p, { headers: HEADERS });
-    if (res.status === 429 && attempt === 0) { await new Promise((r) => setTimeout(r, 15_000)); continue; }
-    if (res.status === 404) return null;
-    if (!res.ok) throw new Error(`CoinGecko ${res.status} for ${p}`);
-    const json = await res.json();
-    try { // best effort: serverless hosts may have a read-only filesystem
-      fs.mkdirSync(CACHE_DIR, { recursive: true });
-      fs.writeFileSync(file, JSON.stringify(json));
-    } catch {}
-    return json;
+    try {
+      const res = await fetch(BASE + p, { headers: HEADERS, signal: AbortSignal.timeout(8_000) });
+      if (res.status === 404) return null;
+      if (res.status === 429 || res.status >= 500) { lastErr = `CoinGecko ${res.status}`; continue; }
+      if (!res.ok) throw new Error(`CoinGecko ${res.status} for ${p}`);
+      const json = await res.json();
+      try { // best effort: serverless hosts may have a read-only filesystem
+        fs.mkdirSync(CACHE_DIR, { recursive: true });
+        fs.writeFileSync(file, JSON.stringify(json));
+      } catch {}
+      return json;
+    } catch (e: any) {
+      if (String(e?.message).startsWith("CoinGecko 4")) throw e;
+      lastErr = e?.name === "TimeoutError" ? "CoinGecko timeout" : String(e?.message ?? e);
+    }
   }
-  throw new Error(`CoinGecko rate limited for ${p}`);
+  if (stale !== undefined) return stale;
+  throw new Error(`${lastErr || "CoinGecko unavailable"} for ${p}`);
 }
 
 const num = (x: any) => (x === null || x === undefined || x === "" ? null : Number(x));
