@@ -46,23 +46,34 @@ function snapshotPool(mint: string) {
   return snapshotPools.get(mint) ?? null;
 }
 
-async function deepestPool(mint: string) {
+async function deepestPool(mint: string, allowSnapshot = true) {
   const hit = poolCache.get(mint);
   if (hit && Date.now() - hit.at < 30 * 60_000) return hit.pool;
-  const snap = snapshotPool(mint);
-  if (snap) { poolCache.set(mint, { at: Date.now(), pool: snap }); return snap; }
+  const snap = allowSnapshot ? snapshotPool(mint) : null;
+  if (snap) return snap; // not cached: validated by the candles it returns (see load)
   const pools = (await getPools(mint)).sort((a, b) => b.reserveUsd - a.reserveUsd);
   const pool = pools[0] ? { address: pools[0].address, dex: pools[0].dex } : null;
   poolCache.set(mint, { at: Date.now(), pool });
   return pool;
 }
 
-async function load(mint: string, tfKey: string): Promise<Payload> {
+async function fetchPool(pool: { address: string; dex: string }, mint: string, tfKey: string): Promise<Payload> {
   const [frame, agg, ttl] = TF[tfKey];
-  const pool = await deepestPool(mint);
-  if (!pool) return { pool: null, candles: [], fetchedAt: Date.now() };
   const j = await cgGet(`/networks/solana/pools/${pool.address}/ohlcv/${frame}?aggregate=${agg}&limit=300&currency=usd&token=${mint}`, ttl);
   return { pool: pool.address, dex: pool.dex, candles: cleanCandles(j?.data?.attributes?.ohlcv_list), fetchedAt: Date.now() };
+}
+async function load(mint: string, tfKey: string): Promise<Payload> {
+  const pool = await deepestPool(mint);
+  if (!pool) return { pool: null, candles: [], fetchedAt: Date.now() };
+  const first = await fetchPool(pool, mint, tfKey);
+  // a snapshot pool can go stale (liquidity migrates): accept it only if it has candles from the last 3 days
+  const recent = first.candles.length && Date.now() / 1000 - first.candles[first.candles.length - 1].t < 3 * 86_400;
+  const cached = poolCache.get(mint);
+  if (recent) { if (!cached) poolCache.set(mint, { at: Date.now(), pool }); return first; }
+  const live = await deepestPool(mint, false);
+  if (!live || live.address === pool.address) return first;
+  poolCache.set(mint, { at: Date.now(), pool: live });
+  return fetchPool(live, mint, tfKey);
 }
 
 export async function GET(req: Request) {
@@ -74,12 +85,14 @@ export async function GET(req: Request) {
   const key = `${mint}|${tfKey}`;
   const cached = mem.get(key);
   const headers = { "Cache-Control": `public, s-maxage=${ttl}, stale-while-revalidate=${ttl * 6}` };
-  if (cached && Date.now() - cached.fetchedAt < ttl * 1000) return NextResponse.json(cached, { headers });
+  if (cached && cached.candles.length && Date.now() - cached.fetchedAt < ttl * 1000) return NextResponse.json(cached, { headers });
   if (!inflight.has(key)) inflight.set(key, load(mint, tfKey).finally(() => inflight.delete(key)));
   try {
     const data = await inflight.get(key)!;
     if (data.candles.length || !cached) mem.set(key, data);
-    return NextResponse.json(data.candles.length || !cached ? data : cached, { headers });
+    const out = data.candles.length || !cached ? data : cached;
+    // never let the CDN cache an empty result (could be a transient upstream gap)
+    return NextResponse.json(out, { headers: out.candles.length ? headers : { "Cache-Control": "no-store" } });
   } catch (e: any) {
     if (cached) return NextResponse.json({ ...cached, stale: true }, { headers: { "Cache-Control": "no-store" } });
     return NextResponse.json({ error: "Price history temporarily unavailable (CoinGecko rate limit or outage).", retryable: true }, { status: 503, headers: { "Cache-Control": "no-store" } });
