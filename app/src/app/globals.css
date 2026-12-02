@@ -159,3 +159,7 @@ table.t tr.dim td { opacity: .72; }
 @media (max-width: 1100px) { .mrow, .mrow.nodep { grid-template-columns: 1fr; } .mrow > * + * { border-left: 0; border-top: 1px solid var(--border); } .summary { grid-template-columns: repeat(2, 1fr); } .movers-grid, .stats { grid-template-columns: repeat(2, minmax(0,1fr)); } .fgrid { grid-template-columns: 1fr; } .chartbox { min-height: 340px; } }
 @media (max-width: 1023px) { .search { width: 160px; } .bal { display: none; } .statusbar { height: auto; padding: 4px 16px; white-space: normal; } }
 main.bleed > .panel { margin: 0; border-bottom: 1px solid var(--border); }
+
+/* activation panel: single-column checks, wrap long addresses */
+.panel-b .fgrid { grid-template-columns: 1fr !important; gap: 4px; }
+.notice { overflow-wrap: anywhere; }

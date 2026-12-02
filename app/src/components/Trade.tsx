@@ -50,6 +50,7 @@ export default function Trade({ mint }: { mint: string }) {
     if (assess || assessErr) return;
     fetch(`/api/assess?mint=${mint}`).then((r) => r.json().then((j) => { if (!r.ok) throw new Error(j.error); setAssess(j); })).catch((e) => setAssessErr(e.message));
   }, [mint, assess, assessErr]);
+  useEffect(() => { setAssess(null); setAssessErr(null); setOracle(null); }, [mint]); // never show another token's assessment
   useEffect(() => { if (loaded && !deployed) loadAssess(); }, [loaded, deployed, loadAssess]);
   useEffect(() => { if (tab === "dev") loadAssess(); }, [tab, loadAssess]);
   useEffect(() => { setAssess(null); setAssessErr(null); setAct(null); setOracle(null); }, [mint]);
@@ -201,7 +202,7 @@ export default function Trade({ mint }: { mint: string }) {
       </div>
       {paused && <div className="notice warn" style={{ margin: 8 }}>{PAUSE_REASON[m.pauseReason] || "Market paused"}. New orders, fills and exits are blocked until the price recovers or an admin resumes.</div>}
 
-      <div className={`mrow ${deployed ? "" : "nodep"}`}>
+      <div className="mrow">
         <Chart mint={mint} refPrice={m ? p0 : null} />
         {deployed ? (<>
           <div className="book">
@@ -268,14 +269,28 @@ export default function Trade({ mint }: { mint: string }) {
               </div>}
             </div>
           </div>
-        </>) : (
+        </>) : (<>
+          <div className="book">
+            <div className="panel-h" style={{ color: "var(--text)" }}>Order book</div>
+            <div className="hd"><span>Size</span><span className="right">Limit</span><span className="right">Maker</span></div>
+            <div className="small muted" style={{ padding: "4px 12px 2px" }}>Shorts · resting</div>
+            <div className="muted small" style={{ padding: "2px 12px" }}>none</div>
+            <div className="mid"><span className="num">{fmtPrice(row?.priceUsd ?? null)}</span><span className="muted small">spot</span></div>
+            <div className="small muted" style={{ padding: "4px 12px 2px" }}>Longs · resting</div>
+            <div className="muted small" style={{ padding: "2px 12px" }}>none</div>
+            <div className="muted small" style={{ padding: "10px 12px" }}>No Counter market for this token yet. Once activated, resting long and short orders appear here.</div>
+          </div>
           <div>
-            <div className="panel-h">No market yet · activation</div>
+            <div className="panel-h">{!am ? "Market activation" : am.eligible ? "Ready to activate" : "Can't activate yet"}</div>
             <div className="panel-b stack">
                             {assessErr && <div className="notice err">Assessment failed: {assessErr} <button className="btn sm" style={{ marginLeft: 8 }} onClick={() => setAssessErr(null)}>Retry</button></div>}
               {!am && !assessErr && <div className="muted">Running full assessment…</div>}
               {am && <>
-                <div><b className={am.eligible ? "long" : "short"}>{am.eligible ? "Eligible" : "Not eligible"}</b> <span className="muted">(full assessment; eligibility is not safety or counterparty demand)</span></div>
+                {am.eligible && am.limits && (cfg.createMarketEnabled
+                  ? <button className="btn block long" disabled={busy} onClick={() => run("Create market", null, async () => sigsOf(await post("/api/create-market", { mint })), false)}>{busy ? "Activating…" : "Activate market"}</button>
+                  : <div className="notice">Market creation is disabled on this deployment.</div>)}
+                <div><b className={am.eligible ? "long" : "short"}>{am.eligible ? "Eligible" : "Not eligible"}</b> <span className="muted small" title="Full live assessment. Eligibility is not a safety rating and does not mean a counterparty exists.">· live assessment</span></div>
+                {!am.eligible && <div className="muted small">This token fails the live checks below, so a market can't be created right now. Checks re-run each time the page loads.</div>}
                 {am.reasons?.map((r: string) => <div key={r} className="notice err">{r}</div>)}
                 {am.warnings?.map((r: string) => <div key={r} className="notice warn">{r}</div>)}
                 <div>
@@ -286,14 +301,11 @@ export default function Trade({ mint }: { mint: string }) {
                 </div>
                 {am.limits && <div className="muted small">Market limits: leverage {am.limits.leverageBps / 10000}×, min {am.limits.minCollateralUsdc} / max order {am.limits.maxOrderCollateralUsdc} / max OI {am.limits.maxOpenInterestUsdc} test-USDC, max staleness {am.limits.maxStalenessSecs}s.</div>}
                 {row?.screen && <div className="fgrid" style={{ padding: 0 }}>{row.screen.factors.map((f) => <div key={f.key} className="f"><b className={f.status}>{f.status}</b> · {f.label}: <span className="t2">{String(f.value)}</span></div>)}</div>}
-                {am.eligible && am.limits && (cfg.createMarketEnabled
-                  ? <><button className="btn block" disabled={busy} onClick={() => run("Create market", null, async () => sigsOf(await post("/api/create-market", { mint })), false)}>Create market</button>
-                    <div className="muted small">Creation is keeper-signed after the server re-runs the full assessment (up to {cfg.maxAutoMarkets} markets on this deployment). Once created, the trade panel activates; then post the first order.</div></>
-                  : <div className="notice">Market creation is disabled on this deployment.</div>)}
+                {am.eligible && am.limits && <div className="muted small">Activation is keeper-signed after the server re-runs this assessment. Then post the first long or short order.</div>}
               </>}
             </div>
           </div>
-        )}
+        </>)}
       </div>
 
       {deployed && (
