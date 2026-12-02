@@ -16,6 +16,13 @@ An **experimental peer-to-peer derivative with perpetual-style exposure and boun
 - **On-chain developer restrictions and commitments.** Identified developer wallets can't short, take a short or buy a short side; the program enforces this on every path. They can go long and voluntarily commit their long until a date, visible on-chain. Commitments survive splits and transfers.
 - **Transparent oracle.** A liquidity-weighted median across independent DEX pools is posted by a disclosed keeper, with source count and divergence recorded per update, a stale-price guard and a circuit breaker with recorded reasons.
 
+## V3 at a glance
+- **Unified spot + derivatives terminal.** Read-only Jupiter quotes (execution disabled) next to Counter's peer-to-peer derivatives, with shared charts and market data. Network and execution status are labelled per mode.
+- **10 live derivative markets** on recognizable Solana tokens (BONK, WIF, POPCAT, FARTCOIN, USELESS, MOODENG, GIGA, GOAT, STONK, CLAUDIA), each admitted by the unchanged risk screen. Six popular tokens were **rejected** for unreliable pricing or volume; spot quotes remain available for them.
+- **Liquidity opportunities.** Real unmatched long/short collateral across markets, one click from the opposite trade.
+- **GMGN-style public ledger.** Every trader's position: opened at, closed at, PnL, plus Top Traders, all from on-chain events.
+- **Honest order semantics.** On-chain enforced limit prices; price alerts with one-click exit instead of pretend stop orders.
+
 ## Proven on devnet
 V2 program `CShwrxef7YhBNt9fnxPFXSuqFwFcSawjgEoC3NA4GBLj` (V1 `39u7…` kept as a fallback). In `deployments/devnet-v2.json`:
 - A **browser-signed lifecycle** through the app: deposit, post long, take as short, list the long, buy it at mark, settle.

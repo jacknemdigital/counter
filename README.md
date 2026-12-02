@@ -6,13 +6,18 @@ Most small-cap Solana tokens can be bought but not shorted, because no perp venu
 
 Counter is an **experimental peer-to-peer derivative with perpetual-style exposure and bounded payouts**. It has no expiry and no funding rate. It is not a conventional perpetual futures exchange.
 
+## What you can do
+- **Discover markets.** Movers (gainers/losers by interval, volume spikes, trending, new eligible), 1,385 screened Solana tokens with transparent eligibility factors, and liquidity opportunities showing real unmatched orders. Collateral and leveraged notional are shown separately.
+- **Spot (read-only).** Real Jupiter mainnet quotes: expected output, minimum received, price impact, fees, route. Transaction preview only; **mainnet execution is disabled**. Works for any token Jupiter routes, including tokens ineligible for derivatives.
+- **Derivatives (devnet, test-USDC).** Peer-to-peer longs and shorts: post collateral-backed resting orders (optional limit price enforced on-chain) or take existing ones (several fills batched into one transaction). Exit independently by selling your side at the oracle mark to another trader, split positions for partial exits, voluntary developer commitments, settlement. Payouts are bounded: `long = C ± min(C, C·L·|ΔP|/P0)`, `short = 2C − long`. No funding, no liquidation engine, no fees, no protocol liquidity.
+- **Developer transparency.** Wallets that demonstrably control a token are identified and the **program** rejects any order, fill or exit purchase that would make them short. Address-based: anonymous wallets can bypass it.
+- **Portfolio.** Derivative equity, escrow, positions, orders, listings, commitments, realized/unrealized P&L reconstructed from on-chain events, and exposure by token, all kept separate from a read-only mainnet spot holdings section.
+- **Live markets (10):** BONK, WIF, USELESS, FARTCOIN, MOODENG, POPCAT, GIGA, GOAT, STONK, CLAUDIA. Created only after passing the unchanged risk screen, and priced from 3–14 independent pools.
+
 ## How it works
-- **Matched pairs, bounded payouts.** A position is one long plus one short, each escrowing C. The long receives `C ± min(C, C·L·|ΔP|/P0)` and the short receives `2C − long`, computed with integer math on-chain. Payouts can never exceed the pair's escrow, so price gaps can't create bad debt.
-- **Independent exits (V2).** A holder lists their side, and a buyer pays that side's current equity at the on-chain reference price and takes over its original terms. The counterparty's entitlement is unchanged; this is tested on-chain and in an executable accounting model. Positions can be split for partial exits. Settling at the reference price, which closes both sides, remains available to either party.
-- **Developer transparency.** Wallets that demonstrably control a token are identified and stored per market: mint/freeze authority, metadata update authority, creation-tx deployer and disclosed team wallets. The **program** rejects any order, fill or exit purchase that would make them short. They can go long, and can voluntarily **commit** a long until a date. Commitments survive splits and transfers, and the counterparty keeps its settle right.
-- **CoinGecko-powered discovery.** 1,385 real Solana tokens are screened with transparent eligibility factors: liquidity, concentration, activity, pool age, market-cap band, independent price sources, divergence, and token authorities/program. The Market Movers & Opportunities view ranks deployed markets by real unmatched on-chain orders.
-- **Market creation.** Paste an eligible mint and the server re-runs the full assessment. A delegated market-creator key (the keeper) creates the market with the assessed limits and developer list. It cannot alter markets afterwards. Creation is rate-limited and capped.
-- **Oracle (trusted).** The keeper posts a liquidity-weighted median across independent DEX pools (CoinGecko on-chain data) and refuses when the pools disagree. Each update records its source count and divergence. Markets have a stale-price guard and a circuit breaker with a recorded pause reason. It is **not** a decentralized oracle and not manipulation-proof.
+- **Matched pairs.** A long exists only when a short takes the other side. Both escrow equal collateral in an isolated per-market vault, so no payout can exceed the pair's escrow.
+- **Oracle (trusted).** A disclosed keeper posts a liquidity-weighted median across independent DEX pools (CoinGecko on-chain data), refuses when they disagree, records sources and divergence, and is subject to a stale-price guard and circuit breaker. Prices auto-refresh while a market is viewed. It is not a decentralized oracle.
+- **Market creation.** The server re-runs the full assessment; a delegated, rate-limited market-creator key creates the market with the assessed limits and developer list, and cannot alter markets afterwards.
 
 ## Devnet deployments
 | | V2 (current) | V1 (fallback, tag `v1.0`) |
@@ -29,7 +34,7 @@ V2 evidence on Explorer includes a **browser-signed lifecycle**: deposit, post l
 | Path | What |
 |---|---|
 | `programs/longtail` | Anchor program (crate name `longtail`; product name Counter) |
-| `tests/longtail.ts` | 15 localnet integration / adversarial tests |
+| `tests/longtail.ts` | 15 localnet integration / adversarial tests (re-run and passing at the V3 release) |
 | `model/accounting.ts` | executable accounting model (20,512 checks) |
 | `intel/` | CoinGecko client, universe crawler, eligibility screen, multi-pool oracle, developer identification |
 | `app/` | Next.js app: Discover, Trade, Portfolio; server routes hold only the keeper key |
