@@ -1,8 +1,8 @@
 "use client";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { PublicKey } from "@solana/web3.js";
-import { useRouter } from "next/navigation";
-import { ChevronDown, ChevronRight, RefreshCw, Info, ExternalLink } from "lucide-react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { ChevronDown, ChevronRight, RefreshCw, Info, ExternalLink, ShieldAlert } from "lucide-react";
 import Chart from "./Chart";
 import PositionsTable, { viewOf } from "./Positions";
 import { useCounter, sigsOf } from "./CounterProvider";
@@ -35,8 +35,11 @@ export default function Trade({ mint }: { mint: string }) {
   const [actErr, setActErr] = useState<string | null>(null);
   const [oracle, setOracle] = useState<any>(null);
 
-  const [side, setSide] = useState<"long" | "short">("long");
+  const sp = useSearchParams(); const sideQ = sp.get("side");
+  const [side, setSide] = useState<"long" | "short">(sideQ === "short" ? "short" : "long");
   const [mode, setMode] = useState<"take" | "place">("take");
+  const [mOpen, setMOpen] = useState(false);
+  const [fixed, setFixed] = useState("");
   const [coll, setColl] = useState("");
   const [limit, setLimit] = useState("");
   const [fundsOpen, setFundsOpen] = useState(false);
@@ -107,6 +110,12 @@ export default function Trade({ mint }: { mint: string }) {
     return { fills, exec, remaining: Math.max(0, (collN > 0 ? collN : 0) - exec) };
   }, [compatible, collN, lo]);
   const availOpp = compatible.reduce((s, o) => s + tu(o.account.remaining), 0);
+  // ?side= preselects the side; open in Post mode when there is no real opposing liquidity to take
+  useEffect(() => {
+    if (!loaded || !deployed || (sideQ !== "long" && sideQ !== "short")) return;
+    const k = mint + ":" + sideQ; if (fixed === k) return;
+    setFixed(k); setSide(sideQ); setMode(compatible.length ? "take" : "place");
+  }, [loaded, deployed, sideQ, mint, compatible.length]); // eslint-disable-line
 
   const sideBlocked = side === "short" && iAmRestricted ? "This wallet is an identified developer; the program rejects any order or fill that makes you short." : null;
   const priceBlocked = paused ? PAUSE_REASON[m?.pauseReason ?? 1] || "Market paused" : stale ? "Reference price is stale; refresh it first." : null;
@@ -148,8 +157,8 @@ export default function Trade({ mint }: { mint: string }) {
     return { s, cps, e, reason };
   };
 
-  if (!tokenMint) return <div className="notice err">Invalid mint address.</div>;
-  if (!loaded) return <div className="panel header-strip" style={{ minHeight: 64 }}><Skel w="200px" /></div>;
+  if (!tokenMint) return <div className="notice err" style={{ margin: 16 }}>Invalid mint address.</div>;
+  if (!loaded) return <div className="hstrip"><Skel w="200px" /></div>;
 
   const name = row?.name ?? assess?.name ?? short(mint), sym = row?.symbol ?? assess?.symbol ?? "";
   const dem = demand && demand.orders + demand.listings > 0;
@@ -158,39 +167,50 @@ export default function Trade({ mint }: { mint: string }) {
   const am = assess?.assessment;
   const conf = m ? m.lastConfBps / 100 : 0;
 
+  const stat = (l: string, v: React.ReactNode, tip?: string) => <div className="stat"><span className={`l ${tip ? "tip" : ""}`} data-tip={tip}>{l}</span><span className="v num">{v}</span></div>;
+  const ageS = lastTs ? now - lastTs : null;
+  const h24 = row?.change.h24;
   return (
-    <>
-      <div className="panel header-strip">
-        {deployed && <select className="mselect" aria-label="Market" value={mint} onChange={(e) => router.push(`/trade/${e.target.value}`)}>
-          {markets.map((x) => { const mt = x.account.tokenMint.toBase58(); return <option key={mt} value={mt}>{mRows.get(mt)?.symbol ?? short(mt)}</option>; })}
-        </select>}
-        <div className="row"><TokenImg url={row?.imageUrl} size={28} /><div><div style={{ fontSize: 16, fontWeight: 600 }}>{sym || name}</div><div className="muted small">{name}</div></div></div>
-        <div className="stat"><span className="l">{m ? "Reference price (on-chain oracle)" : "Spot price (CoinGecko)"}</span><span className="bigprice num">{fmtPrice(m ? p0 : spot)}</span>
-          {m && <span className="small t2">{m.lastSources} pool{m.lastSources === 1 ? "" : "s"} · ±{conf.toFixed(1)}%{lastTs ? ` · ${ago(lastTs, now)}` : ""}{stale && <span className="amber"> (stale)</span>}</span>}</div>
-        {m && <div className="stat"><span className="l">Spot (CoinGecko)</span><span className="v num">{fmtPrice(spot)}</span></div>}
-        <div className="stat"><span className="l">24h</span><span className={`v num ${row?.change.h24 == null ? "" : row.change.h24 >= 0 ? "long" : "short"}`}>{fmtPct(row?.change.h24)}</span></div>
-        <div className="stat"><span className="l">{row?.marketCapUsd == null && row?.fdvUsd != null ? "FDV" : "Mkt cap (circ.)"}</span><span className="v num">{compactUsd(row?.marketCapUsd ?? row?.fdvUsd)}</span></div>
-        <div className="stat"><span className="l">Liquidity</span><span className="v num">{compactUsd(row?.liquidityUsd)}</span></div>
-        <div className="stat"><span className="l">Status</span><span className="v"><StatusBadge s={status as any} /></span></div>
-        {m && <>
-          <div className="stat"><span className="l">Matched volume</span><span className="v num">{fmtAmt(tu(m.matchedVolume))} test-USDC</span></div>
-          <div className="stat"><span className="l">Open interest</span><span className="v num">{fmtAmt(tu(m.longOpenInterest))} / side</span></div>
-          <div className="stat"><span className="l">Leverage</span><span className="v num">{L.toFixed(1)}×</span></div>
-          <div className="stat"><span className="l">Oracle</span><button className="btn sm" disabled={busy} onClick={() => run("Refresh price", mpk!, async () => sigsOf(await post("/api/push-price", { mint })), false)}><RefreshCw size={12} /> Refresh price</button></div>
-        </>}
-        {paused && <div className="notice warn" style={{ flexBasis: "100%" }}>{PAUSE_REASON[m.pauseReason] || "Market paused"}. New orders, fills and exits are blocked until the price recovers or an admin resumes.</div>}
+    <div className="term">
+      <div className="hstrip">
+        {deployed ? (
+          <div className="mdrop">
+            <button className="btn ghost" style={{ height: 36, padding: "0 6px", gap: 8 }} aria-haspopup="listbox" aria-expanded={mOpen} onClick={() => setMOpen(!mOpen)}>
+              <TokenImg url={row?.imageUrl} size={24} /><span style={{ fontSize: 15, fontWeight: 600 }}>{sym || name}</span><ChevronDown size={14} className="muted" />
+            </button>
+            {mOpen && <div className="sdrop" role="listbox" onMouseLeave={() => setMOpen(false)}>
+              {markets.map((x) => { const mt = x.account.tokenMint.toBase58(); const r = mRows.get(mt); return (
+                <a key={mt} href={`/trade/${mt}`} className={mt === mint ? "on" : ""} role="option" aria-selected={mt === mint} onClick={(e) => { e.preventDefault(); setMOpen(false); router.push(`/trade/${mt}`); }}>
+                  <TokenImg url={r?.imageUrl} size={20} /><b style={{ fontWeight: 600 }}>{r?.symbol ?? short(mt)}</b><span className="muted">{r?.name}</span></a>); })}
+            </div>}
+          </div>
+        ) : <div className="row"><TokenImg url={row?.imageUrl} size={24} /><span style={{ fontSize: 15, fontWeight: 600 }}>{sym || name}</span></div>}
+        <div className="stat"><span className={`bigprice num ${m ? "tip" : ""}`} data-tip={m ? `On-chain reference price (oracle): ${m.lastSources} pool${m.lastSources === 1 ? "" : "s"}, ±${conf.toFixed(1)}%. Counter fills at this price.` : undefined}>{fmtPrice(m ? p0 : spot)}</span><span className="l">{m ? "Reference" : "Spot"}</span></div>
+        {stat("24h", <span className={h24 == null ? "" : h24 >= 0 ? "long" : "short"}>{fmtPct(h24)}</span>)}
+        {m && stat("Spot", <span className="t2">{fmtPrice(spot)}</span>, "CoinGecko spot price (deepest DEX pool)")}
+        {stat(row?.marketCapUsd == null && row?.fdvUsd != null ? "FDV" : "Mkt cap", compactUsd(row?.marketCapUsd ?? row?.fdvUsd), "Circulating market cap; FDV when circulating is unavailable")}
+        {stat("Liquidity", compactUsd(row?.liquidityUsd), "DEX pool liquidity")}
+        {m && stat("Open interest", `${fmtAmt(tu(m.longOpenInterest))} / side`, "Matched test-USDC collateral per side")}
+        {m && <div className="stat"><span className="l">Oracle</span><span className="v row" style={{ gap: 4 }}>
+          <span className={stale ? "amber" : "t2"}>{ageS == null ? "never" : ago(lastTs, now)}{stale ? " · stale" : ""}</span>
+          <button className="btn icon ghost" title="Refresh oracle price (keeper posts the latest aggregate)" aria-label="Refresh oracle price" disabled={busy} onClick={() => run("Refresh price", mpk!, async () => sigsOf(await post("/api/push-price", { mint })), false)}><RefreshCw size={12} /></button></span></div>}
+        {m && <button className="btn ghost" style={{ height: 36 }} title={`${restricted.length} identified developer wallet${restricted.length === 1 ? "" : "s"} cannot take short exposure. Click for details.`} aria-label="Developer restrictions" onClick={() => { setTab("dev"); document.getElementById("btabs")?.scrollIntoView({ behavior: "smooth" }); }}>
+          <ShieldAlert size={14} className={restricted.length ? "amber" : "muted"} /><span className="num">{restricted.length}</span></button>}
+        <span className="grow" />
+        {m && <span className="muted small" title="Leverage fixed per market">{L.toFixed(1)}×</span>}
       </div>
+      {paused && <div className="notice warn" style={{ margin: 8 }}>{PAUSE_REASON[m.pauseReason] || "Market paused"}. New orders, fills and exits are blocked until the price recovers or an admin resumes.</div>}
 
-      <div className="trade">
+      <div className={`mrow ${deployed ? "" : "nodep"}`}>
         <Chart mint={mint} refPrice={m ? p0 : null} />
         {deployed ? (<>
-          <div className="panel book" style={{ overflow: "auto", maxHeight: 560 }}>
-            <div className="panel-h">Order book (on-chain){dataTs > 0 && <span className={`small ${now * 1000 - dataTs > 30_000 ? "amber" : "t2"}`} style={{ marginLeft: 8, fontWeight: 400, textTransform: "none", letterSpacing: 0 }}>{now * 1000 - dataTs > 30_000 ? `data ${Math.round((now * 1000 - dataTs) / 1000)}s old: RPC delayed, orders may have changed` : "live"}</span>}</div>
+          <div className="book">
+            <div className="panel-h" style={{ color: "var(--text)" }}>Order book{dataTs > 0 && <span className={`small ${now * 1000 - dataTs > 30_000 ? "amber" : "t2"}`} style={{ marginLeft: 8, fontWeight: 400, }}>{now * 1000 - dataTs > 30_000 ? `${Math.round((now * 1000 - dataTs) / 1000)}s old (RPC delayed)` : "live"}</span>}</div>
             <div className="hd"><span>Size</span><span className="right">Limit</span><span className="right">Maker</span></div>
-            <div className="small short" style={{ padding: "2px 12px" }}>Shorts (resting)</div>
+            <div className="small muted" style={{ padding: "4px 12px 2px" }}>Shorts · resting</div>
             {shorts.length ? shorts.map((o) => bookRow(o, "short")) : <div className="muted small" style={{ padding: "2px 12px" }}>none</div>}
             <div className="mid"><span className="num">{fmtPrice(p0)}</span><span className="muted small">reference</span></div>
-            <div className="small long" style={{ padding: "2px 12px" }}>Longs (resting)</div>
+            <div className="small muted" style={{ padding: "4px 12px 2px" }}>Longs · resting</div>
             {longs.length ? longs.map((o) => bookRow(o, "long")) : <div className="muted small" style={{ padding: "2px 12px" }}>none</div>}
             {!mOrders.length && <div className="empty" style={{ padding: 12 }}>No resting orders. Post the first long or short.</div>}
             <div className="subtle-h" style={{ borderTop: "1px solid var(--border)", marginTop: 6 }}>Positions for sale</div>
@@ -201,19 +221,20 @@ export default function Trade({ mint }: { mint: string }) {
                   <td className="right"><span className="tip r" data-tip={i.reason ?? `Pay current equity (max ${i.e == null ? "—" : fmtAmt(i.e * 1.01)} with 1% slippage); take over the ${i.s} with original terms.`}><button className="btn sm" disabled={busy || !!i.reason} onClick={() => buyListing(l)}>Buy</button></span></td></tr>); })}</tbody></table>
               : <div className="muted small" style={{ padding: "2px 12px 10px" }}>None. Holders can list a side to exit at the current mark.</div>}
           </div>
-          <div className="panel">
+          <div>
             <div className="panel-b">
               <div className="sidetog"><button className={`long ${side === "long" ? "on" : ""}`} onClick={() => setSide("long")}>Long</button><button className={`short ${side === "short" ? "on" : ""}`} onClick={() => setSide("short")}>Short</button></div>
-              <div className="seg" style={{ marginTop: 12 }}><button className={mode === "take" ? "on" : ""} onClick={() => setMode("take")}>Take</button><button className={mode === "place" ? "on" : ""} onClick={() => setMode("place")}>Post order</button></div>
+              <div className="seg" style={{ marginTop: 10 }}><button className={mode === "take" ? "on" : ""} onClick={() => setMode("take")}>Take</button><button className={mode === "place" ? "on" : ""} onClick={() => setMode("place")}>Post order</button></div>
               {sideBlocked && <div className="notice warn" style={{ marginTop: 12 }}>{sideBlocked}</div>}
               {priceBlocked && mode === "take" && <div className="notice warn" style={{ marginTop: 12 }}>{priceBlocked}</div>}
-              <div className="field"><label>Collateral (test-USDC)</label>
-                <div className="inwrap"><input inputMode="decimal" value={coll} onChange={(e) => setColl(e.target.value)} placeholder="0.00" />
+              <div className="field"><label htmlFor="amt">Amount · collateral (test-USDC)</label>
+                <div className="inwrap"><input id="amt" inputMode="decimal" value={coll} onChange={(e) => setColl(e.target.value)} placeholder="0.00" />
                   <button className="btn sm max" onClick={() => setColl(String(Math.floor(Math.min(free, mode === "place" ? hi : Math.max(availOpp, 0) || free) * 1e6) / 1e6))}>Max</button></div></div>
-              {mode === "place" && <div className="field"><label>Limit price, USD (optional; blank = any)</label><input inputMode="decimal" value={limit} onChange={(e) => setLimit(e.target.value)} placeholder={side === "long" ? "fills only if oracle ≤ limit" : "fills only if oracle ≥ limit"} /></div>}
+              {mode === "place" && availOpp <= 0 && <div className="muted small" style={{ marginTop: 8 }}>No {side === "long" ? "short" : "long"} orders to take: your {side} order will rest until matched.</div>}
+              {mode === "place" && <div className="field"><label htmlFor="lim">Limit price, USD (optional; blank = any)</label><input id="lim" inputMode="decimal" value={limit} onChange={(e) => setLimit(e.target.value)} placeholder={side === "long" ? "fills only if oracle ≤ limit" : "fills only if oracle ≥ limit"} /></div>}
 
               {mode === "take" && <div style={{ marginTop: 12 }}>
-                {availOpp <= 0 ? <div className="notice">No opposite liquidity right now. <button className="btn sm" style={{ marginLeft: 6 }} onClick={() => setMode("place")}>Post a {side} order and wait for a {side === "long" ? "short" : "long"}</button></div>
+                {availOpp <= 0 ? <div className="notice">No {side === "long" ? "short" : "long"} orders to take. <button className="btn sm" style={{ marginLeft: 6 }} onClick={() => setMode("place")}>Post {side} order</button></div>
                   : collN > 0 ? <>
                     <div className="kv"><span>Executable now</span><span className="num"><b>{fmtAmt(plan.exec, 6)}</b> test-USDC</span></div>
                     {plan.remaining > 1e-9 && <div className="kv"><span>Remaining</span><span className="num amber">{fmtAmt(plan.remaining, 6)} would need a resting order</span></div>}
@@ -225,20 +246,20 @@ export default function Trade({ mint }: { mint: string }) {
               </div>}
 
               <div style={{ marginTop: 12 }}>
-                <div className="kv"><span>Available (free)</span><span className="num">{fmtAmt(free, 6)}</span></div>
-                <div className="kv"><span>Collateral required</span><span className="num">{fmtAmt(Math.max(mode === "take" ? plan.exec : collN, 0), 6)}</span></div>
-                <div className="kv"><span>Leverage</span><span className="num">{L.toFixed(1)}×</span></div>
-                <div className="kv"><span>Max loss</span><span className="num">{fmtAmt(Math.max(collN, 0), 6)} test-USDC</span></div>
-                <div className="kv"><span>Max payout</span><span className="num">{fmtAmt(2 * Math.max(collN, 0), 6)} test-USDC</span></div>
-                <div className="kv"><span>Payout floor price</span><span className="num">{fmtPrice(floor)}</span></div>
-                <div className="kv"><span>Min / max order</span><span className="num">{fmtAmt(lo)} / {fmtAmt(hi)}</span></div>
+                <div className="kv"><span>Available</span><span className="num">{fmtAmt(free, 4)}</span></div>
+                <div className="kv"><span className="tip" data-tip="Your side can lose at most its collateral.">Max loss</span><span className="num">{fmtAmt(Math.max(collN, 0), 4)}</span></div>
+                <div className="kv"><span className="tip" data-tip="Both sides escrow equal collateral C; payout is bounded to 0 to 2C.">Max payout</span><span className="num">{fmtAmt(2 * Math.max(collN, 0), 4)}</span></div>
+                <div className="kv"><span className="tip" data-tip="Price at which your side's payout reaches zero.">Payout floor</span><span className="num">{fmtPrice(floor)}</span></div>
+                <div className="kv"><span className="tip" data-tip={`Collateral required ${fmtAmt(Math.max(mode === "take" ? plan.exec : collN, 0), 6)} test-USDC. Order size ${fmtAmt(lo)} to ${fmtAmt(hi)}.`}>Required</span><span className="num">{fmtAmt(Math.max(mode === "take" ? plan.exec : collN, 0), 4)}</span></div>
               </div>
-              <button className={`btn block ${side}`} style={{ marginTop: 12 }} disabled={busy || !owner || (mode === "take" ? !canTake : !canPlace)} onClick={submit}>
+              <button className={`btn block ${side}`} style={{ marginTop: 10 }} disabled={busy || !owner || (mode === "take" ? !canTake : !canPlace)} onClick={submit}>
                 {!owner ? "Connect wallet" : mode === "take" ? `Take as ${side}` : `Post ${side} order`}</button>
               {owner && collN > free + 1e-9 && <div className="muted small" style={{ marginTop: 6 }}>Needs {fmtAmt(collN - free, 6)} more free collateral. Open Funds below to deposit.</div>}
               {mode === "place" && collN > 0 && !inRange && <div className="muted small" style={{ marginTop: 6 }}>Order size must be within {fmtAmt(lo)} to {fmtAmt(hi)}.</div>}
-              <div className="muted small" style={{ marginTop: 8 }}>Protocol supplies no liquidity: posted orders rest until another trader takes the other side. Each side escrows equal collateral C; payout is bounded to 0 to 2C. No funding, no liquidation engine, no fees. You can exit by selling your side at the mark.</div>
-              <button className="btn sm ghost" style={{ marginTop: 12 }} onClick={() => setFundsOpen(!fundsOpen)}>{fundsOpen ? <ChevronDown size={14} /> : <ChevronRight size={14} />} Funds</button>
+              <div className="row" style={{ marginTop: 10, justifyContent: "space-between" }}>
+                <button className="btn sm ghost" onClick={() => setFundsOpen(!fundsOpen)}>{fundsOpen ? <ChevronDown size={14} /> : <ChevronRight size={14} />} Funds</button>
+                <span className="tip r" data-tip="Peer-to-peer: the protocol supplies no liquidity, so posted orders rest until another trader takes the other side. Each side escrows equal collateral C; payout is bounded to 0 to 2C. No funding, no liquidation engine, no fees. You can exit by selling your side at the mark."><Info size={14} className="muted" /></span>
+              </div>
               {fundsOpen && <div className="stack" style={{ marginTop: 8 }}>
                 <div className="kv"><span>Free / locked (escrow)</span><span className="num">{fmtAmt(free, 6)} / {user ? fmtAmt(tu(user.locked), 6) : "0"}</span></div>
                 <button className="btn" disabled={busy || !owner} onClick={() => run("Faucet", mpk!, async (c: any) => { const j = await post("/api/faucet", { owner: owner!.toBase58() }); return [await c.sendPrepared(j.tx, j.lastValidBlockHeight)]; }, false)}>Faucet (test-USDC, no value)</button>
@@ -248,11 +269,10 @@ export default function Trade({ mint }: { mint: string }) {
             </div>
           </div>
         </>) : (
-          <div className="panel" style={{ gridColumn: "2 / 4" }}>
-            <div className="panel-h">Not deployed</div>
+          <div>
+            <div className="panel-h">No market yet · activation</div>
             <div className="panel-b stack">
-              <div className="muted small">Search → assess → create → first order</div>
-              {assessErr && <div className="notice err">Assessment failed: {assessErr}</div>}
+                            {assessErr && <div className="notice err">Assessment failed: {assessErr}</div>}
               {!am && !assessErr && <div className="muted">Running full assessment…</div>}
               {am && <>
                 <div><b className={am.eligible ? "long" : "short"}>{am.eligible ? "Eligible" : "Not eligible"}</b> <span className="muted">(full assessment; eligibility is not safety or counterparty demand)</span></div>
@@ -277,8 +297,8 @@ export default function Trade({ mint }: { mint: string }) {
       </div>
 
       {deployed && (
-        <div className="panel" style={{ marginTop: 12 }}>
-          <div className="tabs" style={{ padding: "0 4px", overflowX: "auto" }}>
+        <div className="btabs" id="btabs">
+          <div className="tabs" style={{ padding: "0 8px", overflowX: "auto" }}>
             <button className={tab === "pos" ? "on" : ""} onClick={() => setTab("pos")}>Positions ({myPos.length})</button>
             <button className={tab === "ord" ? "on" : ""} onClick={() => setTab("ord")}>Open orders ({myOrders.length})</button>
             <button className={tab === "trades" ? "on" : ""} onClick={() => setTab("trades")}>Trades</button>
@@ -317,7 +337,7 @@ export default function Trade({ mint }: { mint: string }) {
           </div>
         </div>
       )}
-    </>
+    </div>
   );
 
   function txLink(s: string) { return <a href={explorerTx(s)} target="_blank" rel="noreferrer" className="mono">{s.slice(0, 8)}… <ExternalLink size={11} style={{ verticalAlign: "-1px" }} /></a>; }
