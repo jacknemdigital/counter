@@ -161,6 +161,7 @@ export default function Markets() {
         <td className="right num">{cand ? <span className="muted">—</span> : collCell(r)}</td>
         {!cand && tab !== "Listed" && <td><span className={`badge ${tc}`}>{tg}</span></td>}
         <td className="right"><div className="row" style={{ justifyContent: "flex-end", gap: 6 }}>
+          <Link className="btn sm ghost" href={`/trade/${r.mint}?mode=spot`} title="Spot: read-only Jupiter (mainnet) quote. Works for any token.">Spot</Link>
           {listed ? <>
             <Link className="btn sm o-long" href={`/trade/${r.mint}?side=long`} title="Open the trade panel with Long preselected. Nothing executes until you confirm.">Long</Link>
             <Link className="btn sm o-short" href={`/trade/${r.mint}?side=short`} title="Open the trade panel with Short preselected. Nothing executes until you confirm.">Short</Link></>
@@ -169,7 +170,7 @@ export default function Markets() {
         </div></td>
       </tr>);
   };
-  const head = (cand?: boolean) => <><colgroup><col /><col style={{ width: 130 }} /><col style={{ width: 100 }} /><col style={{ width: 130 }} /><col style={{ width: 200 }} />{!cand && tab !== "Listed" && <col style={{ width: 100 }} />}<col style={{ width: 160 }} /></colgroup><thead><tr><th>Market</th><th className="right">Price</th>{th("change24h", "24h")}{th("mcap", "Market cap", "Circulating market cap; FDV shown when circulating is unavailable.")}{cand ? <th className="right">Counterparty collateral</th> : th("collateral", "Counterparty collateral", "Unmatched test-USDC waiting on each side (resting orders and positions for sale). Sortable on the Listed tab.")}{!cand && tab !== "Listed" && <th>Status</th>}<th className="right"></th></tr></thead></>;
+  const head = (cand?: boolean) => <><colgroup><col /><col style={{ width: 130 }} /><col style={{ width: 100 }} /><col style={{ width: 130 }} /><col style={{ width: 200 }} />{!cand && tab !== "Listed" && <col style={{ width: 100 }} />}<col style={{ width: 200 }} /></colgroup><thead><tr><th>Market</th><th className="right">Price</th>{th("change24h", "24h")}{th("mcap", "Market cap", "Circulating market cap; FDV shown when circulating is unavailable.")}{cand ? <th className="right">Counterparty collateral</th> : th("collateral", "Counterparty collateral", "Unmatched test-USDC waiting on each side (resting orders and positions for sale). Sortable on the Listed tab.")}{!cand && tab !== "Listed" && <th>Status</th>}<th className="right"></th></tr></thead></>;
   const candRows = (cands ?? []).filter((r) => !dMap.has(r.mint));
 
   return (

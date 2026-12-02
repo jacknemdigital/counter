@@ -10,6 +10,7 @@ import { fromPrice, explorerTx } from "../../lib/client";
 import { fmtAmt, fmtPrice, short, ago } from "../../lib/format";
 import { Acc, tu } from "../../lib/market";
 import { useRowsFor } from "../../lib/hooks";
+import { TokenImg } from "../../components/ui";
 
 export default function Portfolio() {
   const { owner, markets, listings, orders, positions: allPos, users, run, busy, loaded, now } = useCounter();
@@ -27,6 +28,13 @@ export default function Portfolio() {
     fetch(`/api/activity?owner=${owner.toBase58()}&limit=60`).then(async (r) => { const j = await r.json(); if (!r.ok) throw new Error(j.error); if (!dead) { setHist(j); setHistErr(null); } }).catch((e) => !dead && setHistErr(e.message));
     return () => { dead = true; };
   }, [owner, markets.length]);
+
+  const [spotH, setSpotH] = useState<any>(null); const [spotErr, setSpotErr] = useState<string | null>(null); const [spotN, setSpotN] = useState(0);
+  useEffect(() => {
+    if (!owner) return; let dead = false; setSpotH(null); setSpotErr(null);
+    fetch(`/api/spot/holdings?owner=${owner.toBase58()}`).then(async (r) => { const j = await r.json(); if (!r.ok) throw new Error(j.error); if (!dead) setSpotH(j); }).catch((e) => !dead && setSpotErr(e.message));
+    return () => { dead = true; };
+  }, [owner, spotN]);
 
   const mkOf = useMemo(() => new Map(markets.map((m) => [m.publicKey.toBase58(), m])), [markets]);
   const symOf = (pk: PublicKey) => { const m = mkOf.get(pk.toBase58()); const mt = m?.account.tokenMint.toBase58(); return (mt && mRows.get(mt)?.symbol) || (mt ? short(mt) : short(pk.toBase58())); };
@@ -51,7 +59,8 @@ export default function Portfolio() {
 
   return (
     <div className="stack">
-      <div className="row"><h1>Portfolio</h1><span className="muted">test-USDC, Solana devnet</span></div>
+      <div className="row"><h1>Portfolio</h1></div>
+      <div className="row"><h2 style={{ fontSize: 14, margin: 0 }}>Derivatives · Devnet test-USDC</h2><span className="muted small">Solana devnet, no real value</span></div>
       {state === "err" && <div className="notice err">Could not load portfolio: {err} <button className="btn sm" onClick={load}>Retry</button></div>}
       <div className="panel summary" style={{ gridTemplateColumns: "repeat(4, minmax(0,1fr))" }}>
         <Stat l="Free collateral" v={fmtAmt(free)} /><Stat l="Position equity" v={fmtAmt(posEquity)} /><Stat l="Total equity" v={fmtAmt(free + posEquity)} />
@@ -86,6 +95,15 @@ export default function Portfolio() {
             {items.map((i: any, k: number) => <tr key={k}><td className="muted">{ago(i.t, now)}</td><td>{symOf(new PublicKey(i.market))}</td><td>{i.type}</td><td className={i.side}>{i.side === "long" ? "Long" : "Short"}</td><td className="right num">{fmtAmt(i.amt)}</td><td className="muted">{i.note}</td><td><a href={explorerTx(i.sig)} target="_blank" rel="noreferrer" className="mono">{i.sig.slice(0, 8)}…</a></td></tr>)}
             {!items.length && <tr><td colSpan={7}><div className="empty">No settlements, exits or fills found in recent transactions.</div></td></tr>}</tbody></table>}
         <div className="muted small" style={{ padding: "6px 12px" }}>Amounts are what the events report (payouts, proceeds, collateral). Net realized P&amp;L is not computed. Full history on <a href={`https://explorer.solana.com/address/${me}?cluster=devnet`} target="_blank" rel="noreferrer">Solana Explorer</a>.</div></div>
+      <div className="row" style={{ marginTop: 16 }}><h2 style={{ fontSize: 14, margin: 0 }}>Spot · Mainnet wallet (read-only)</h2><span className="muted small">Real mainnet balances for {short(me)}. Separate from, and never summed with, the devnet test-USDC above.</span></div>
+      <div className="panel"><div className="panel-h">Mainnet holdings</div>
+        {spotErr ? <div className="notice err" style={{ margin: 12 }}>Could not load mainnet balances: {spotErr} <button className="btn sm" onClick={() => setSpotN(spotN + 1)}>Retry</button></div> : !spotH ? <div className="empty">Loading mainnet balances…</div> :
+          <table className="t compact"><thead><tr><th>Token</th><th className="right">Balance</th><th className="right">USD value</th><th></th></tr></thead><tbody>
+            {spotH.holdings.map((h: any) => <tr key={h.mint}><td><span className="row" style={{ gap: 6 }}><TokenImg url={h.imageUrl} size={18} /><b style={{ fontWeight: 600 }}>{h.symbol ?? short(h.mint)}</b>{h.name && <span className="muted small">{h.name}</span>}</span></td>
+              <td className="right num">{fmtAmt(h.balance, 6)}</td><td className="right num">{h.valueUsd == null ? "—" : "$" + fmtAmt(h.valueUsd, 2)}</td>
+              <td className="right"><Link className="btn sm ghost" href={`/trade/${h.mint}?mode=spot`}>Spot</Link></td></tr>)}
+            {!spotH.holdings.length && <tr><td colSpan={4}><div className="empty">No SOL or SPL token balances found on Solana mainnet for this address.</div></td></tr>}</tbody></table>}
+        <div className="muted small" style={{ padding: "6px 12px" }}>Network: Solana mainnet · read-only (no transactions) · USD values from CoinGecko on-chain data where available.</div></div>
     </div>
   );
 }

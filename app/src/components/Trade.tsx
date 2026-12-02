@@ -13,6 +13,7 @@ import { fromPrice, equity, USDC, explorerTx } from "../lib/client";
 import { compactUsd, fmtPrice, fmtPct, fmtAmt, short, ago } from "../lib/format";
 import { Acc, tu, isLongSide, sideName, restrictedOf, PAUSE_REASON, demandFor } from "../lib/market";
 import { useRowsFor, useLocal } from "../lib/hooks";
+import { useSpot, SpotPanel, SpotBook } from "./Spot";
 
 type Tab = "pos" | "ord" | "trades" | "top" | "oracle" | "dev" | "act";
 
@@ -48,6 +49,24 @@ export default function Trade({ mint }: { mint: string }) {
   const [dep, setDep] = useState("100"); const [wd, setWd] = useState("50");
 
   const deployed = !!m;
+  // Venue: Spot (read-only Jupiter mainnet quotes) or Derivatives (Counter, devnet). URL ?mode= > saved choice > default.
+  const [sel, setSel] = useState<"spot" | "deriv" | null>(null);
+  const [saved, setSaved] = useLocal<string>("counter.venue", "");
+  const urlMode = sp.get("mode"); useEffect(() => { setSel(null); }, [mint]);
+  const venue: "spot" | "deriv" = sel ?? (urlMode === "spot" ? "spot" : urlMode === "deriv" ? "deriv" : !deployed ? "spot" : saved === "spot" ? "spot" : "deriv");
+  const pickVenue = (v: "spot" | "deriv") => {
+    setSel(v); setSaved(v);
+    try { const u = new URL(window.location.href); u.searchParams.set("mode", v); window.history.replaceState(window.history.state, "", u.toString()); } catch {}
+  };
+  const spotOn = venue === "spot" && loaded;
+  const spotQ = useSpot(mint, spotOn, row?.symbol ?? assess?.symbol ?? "");
+  const [probe, setProbe] = useState<"checking" | "ok" | "none" | "err">("checking");
+  useEffect(() => {
+    if (spotOn || !loaded || !tokenMint) return; let dead = false; setProbe("checking");
+    fetch(`/api/spot/quote?mint=${mint}&side=buy&quote=USDC&amount=100&slippageBps=100`).then(async (r) => { const j = await r.json().catch(() => ({})); if (!dead) setProbe(r.ok ? "ok" : j.code === "NO_ROUTE" ? "none" : "err"); }).catch(() => !dead && setProbe("err"));
+    return () => { dead = true; };
+  }, [mint, spotOn, loaded, tokenMint]);
+  const spotAvail = spotOn ? (spotQ.q ? "ok" : spotQ.err?.code === "NO_ROUTE" ? "none" : spotQ.err && spotQ.err.code !== "BAD_INPUT" ? "err" : probe === "none" && !spotQ.err ? "checking" : "checking") : probe;
   const loadAssess = useCallback(() => {
     if (assess || assessErr) return;
     fetch(`/api/assess?mint=${mint}`).then((r) => r.json().then((j) => { if (!r.ok) throw new Error(j.error); setAssess(j); })).catch((e) => setAssessErr(e.message));
@@ -183,6 +202,8 @@ export default function Trade({ mint }: { mint: string }) {
   const am = assess?.assessment;
   const conf = m ? m.lastConfBps / 100 : 0;
 
+  const modeHdr = (title: string) => <div className="panel-h"><span className="grow">{title}</span>
+    <div className="seg" role="tablist" aria-label="Trade mode"><button role="tab" aria-selected={venue === "spot"} className={venue === "spot" ? "on" : ""} onClick={() => pickVenue("spot")}>Spot</button><button role="tab" aria-selected={venue === "deriv"} className={venue === "deriv" ? "on" : ""} onClick={() => pickVenue("deriv")}>Derivatives</button></div></div>;
   const stat = (l: string, v: React.ReactNode, tip?: string) => <div className="stat"><span className={`l ${tip ? "tip" : ""}`} data-tip={tip}>{l}</span><span className="v num">{v}</span></div>;
   const ageS = lastTs ? now - lastTs : null;
   const h24 = row?.change.h24;
@@ -213,13 +234,20 @@ export default function Trade({ mint }: { mint: string }) {
         {m && <button className="btn ghost" style={{ height: 36 }} title={`${restricted.length} identified developer wallet${restricted.length === 1 ? "" : "s"} cannot take short exposure. Click for details.`} aria-label="Developer restrictions" onClick={() => { setTab("dev"); document.getElementById("btabs")?.scrollIntoView({ behavior: "smooth" }); }}>
           <ShieldAlert size={14} className={restricted.length ? "amber" : "muted"} /><span className="num">{restricted.length}</span></button>}
         <span className="grow" />
+        <span className="small row" style={{ gap: 10 }}>
+          <span className="tip r" data-tip="Spot availability from a small mainnet Jupiter probe quote. Read-only; mainnet execution is not enabled on Counter."><span className="muted">Spot · Jupiter </span><b className={spotAvail === "ok" ? "long" : spotAvail === "checking" ? "t2" : "amber"} style={{ fontWeight: 600 }}>{spotAvail === "ok" ? "Available" : spotAvail === "none" ? "No route" : spotAvail === "err" ? "Unavailable" : "Checking…"}</b></span>
+          <span className="tip r" data-tip="Counter derivatives (devnet, test-USDC): Listed = market deployed; Candidate = passes eligibility, not deployed; otherwise not eligible."><span className="muted">Derivatives · Counter </span><b style={{ fontWeight: 600 }} className={m ? "long" : status === "eligible" ? "t2" : "amber"}>{m ? "Listed" : status === "eligible" ? "Candidate" : status === "insufficient" ? "Unknown" : "Not eligible"}</b></span>
+        </span>
         {m && <span className="muted small" title="Leverage fixed per market">{L.toFixed(1)}×</span>}
       </div>
       {paused && <div className="notice warn" style={{ margin: 8 }}>{PAUSE_REASON[m.pauseReason] || "Market paused"}. New orders, fills and exits are blocked until the price recovers or an admin resumes.</div>}
 
       <div className="mrow">
         <Chart mint={mint} refPrice={m ? p0 : null} />
-        {deployed ? (<>
+        {venue === "spot" ? (<>
+          <SpotBook s={spotQ} />
+          <div>{modeHdr("Spot trade")}<SpotPanel s={spotQ} /></div>
+        </>) : deployed ? (<>
           <div className="book">
             <div className="panel-h" style={{ color: "var(--text)" }}>Order book{dataTs > 0 && <span className={`small ${now * 1000 - dataTs > 30_000 ? "amber" : "t2"}`} style={{ marginLeft: 8, fontWeight: 400, }}>{now * 1000 - dataTs > 30_000 ? `${Math.round((now * 1000 - dataTs) / 1000)}s old (RPC delayed)` : "live"}</span>}</div>
             <div className="hd"><span>Size</span><span className="right">Limit</span><span className="right">Maker</span></div>
@@ -238,6 +266,7 @@ export default function Trade({ mint }: { mint: string }) {
               : <div className="muted small" style={{ padding: "2px 12px 10px" }}>None. Holders can list a side to exit at the current mark.</div>}
           </div>
           <div>
+            {modeHdr("Derivatives · Devnet test-USDC")}
             <div className="panel-b">
               <div className="sidetog"><button className={`long ${side === "long" ? "on" : ""}`} onClick={() => setSide("long")}>Long</button><button className={`short ${side === "short" ? "on" : ""}`} onClick={() => setSide("short")}>Short</button></div>
               <div className="seg" style={{ marginTop: 10 }}><button className={mode === "take" ? "on" : ""} onClick={() => setMode("take")}>Take</button><button className={mode === "place" ? "on" : ""} onClick={() => setMode("place")}>Post order</button></div>
@@ -296,7 +325,7 @@ export default function Trade({ mint }: { mint: string }) {
             <div className="muted small" style={{ padding: "10px 12px" }}>No Counter market for this token yet. Once activated, resting long and short orders appear here.</div>
           </div>
           <div>
-            <div className="panel-h">{!am ? "Market activation" : am.eligible ? "Ready to activate" : "Can't activate yet"}</div>
+            {modeHdr(!am ? "Market activation" : am.eligible ? "Ready to activate" : "Can't activate yet")}
             <div className="panel-b stack">
                             {assessErr && <div className="notice err">Assessment failed: {assessErr} <button className="btn sm" style={{ marginLeft: 8 }} onClick={() => setAssessErr(null)}>Retry</button></div>}
               {!am && !assessErr && <div className="muted">Running full assessment…</div>}
