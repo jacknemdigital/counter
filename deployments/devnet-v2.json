@@ -480,6 +480,83 @@
       "sources": 7,
       "sig": "rLRy9pqkeyBhxmJsiq4YYW9pdZ3uBtJrZib6XtGC8EQ2wRQK3QNUkviEWHEpuiZUh9FJtt5SJFvJK7o8tGyQMC8",
       "explorer": "https://explorer.solana.com/tx/rLRy9pqkeyBhxmJsiq4YYW9pdZ3uBtJrZib6XtGC8EQ2wRQK3QNUkviEWHEpuiZUh9FJtt5SJFvJK7o8tGyQMC8?cluster=devnet"
+    },
+    {
+      "at": "2026-12-02T03:26:31.647Z",
+      "event": "V3 browser-signed: BONK: A posts LONG 10 (to cancel)",
+      "sig": "ZEbqqEFfYisLcGH8uH8iWzTFXi523rSfj6oUs1n6tYznrpdcxuLwEQUE7erMCW2Y8wG21shDL5te8VSH99Uq9bC",
+      "explorer": "https://explorer.solana.com/tx/ZEbqqEFfYisLcGH8uH8iWzTFXi523rSfj6oUs1n6tYznrpdcxuLwEQUE7erMCW2Y8wG21shDL5te8VSH99Uq9bC?cluster=devnet",
+      "note": "Chromium/WebKit through the app UI with an injected Wallet Standard test wallet (not the Phantom extension)"
+    },
+    {
+      "at": "2026-12-02T03:26:31.651Z",
+      "event": "V3 browser-signed: BONK: A cancels the 10 order",
+      "sig": "3v8yrDX5Y9nn2j8yaeUAxRUz1oWk9Cy1d1qPLkoMW8jKbtZw4uGboK7JJkxA85ge7jgDqzSqHG3urQ5RZT9hsWU8",
+      "explorer": "https://explorer.solana.com/tx/3v8yrDX5Y9nn2j8yaeUAxRUz1oWk9Cy1d1qPLkoMW8jKbtZw4uGboK7JJkxA85ge7jgDqzSqHG3urQ5RZT9hsWU8?cluster=devnet",
+      "note": "Chromium/WebKit through the app UI with an injected Wallet Standard test wallet (not the Phantom extension)"
+    },
+    {
+      "at": "2026-12-02T03:26:31.651Z",
+      "event": "V3 browser-signed: BONK: B deposits 100 test-USDC",
+      "sig": "2GNtUk1WGEybnqFod95xBuo38yjbzh97cG9m7Y64X2AcWfKqpMwr8wUPRSLVDaAhwvb1aDFkjSoWfxqz3E5c3XoZ",
+      "explorer": "https://explorer.solana.com/tx/2GNtUk1WGEybnqFod95xBuo38yjbzh97cG9m7Y64X2AcWfKqpMwr8wUPRSLVDaAhwvb1aDFkjSoWfxqz3E5c3XoZ?cluster=devnet",
+      "note": "Chromium/WebKit through the app UI with an injected Wallet Standard test wallet (not the Phantom extension)"
+    },
+    {
+      "at": "2026-12-02T03:26:31.651Z",
+      "event": "V3 browser-signed: BONK: B takes SHORT 30 across two resting longs (batched fill_order)",
+      "sig": "7xhqbmhf29sGaAF1Tb4ezW96bJgtFuvmL1J5s2o7fpS1vXoK1Bt6dcMEmdQWVJM3wVjNbRZovPzgQP2zp619yoU",
+      "explorer": "https://explorer.solana.com/tx/7xhqbmhf29sGaAF1Tb4ezW96bJgtFuvmL1J5s2o7fpS1vXoK1Bt6dcMEmdQWVJM3wVjNbRZovPzgQP2zp619yoU?cluster=devnet",
+      "note": "Chromium/WebKit through the app UI with an injected Wallet Standard test wallet (not the Phantom extension)"
+    },
+    {
+      "at": "2026-12-02T03:26:31.651Z",
+      "event": "V3 browser-signed: BONK: B splits 5 off position #0 (partial exit step 1)",
+      "sig": "4BA1YWEYuLybvrpqz2FvzrHbm7EX87Jpkx4wjJrQmpV8CvLY7s5bd7NEqiSRcxYyJxiiKzfmV35GQvxXPpb2XgbY",
+      "explorer": "https://explorer.solana.com/tx/4BA1YWEYuLybvrpqz2FvzrHbm7EX87Jpkx4wjJrQmpV8CvLY7s5bd7NEqiSRcxYyJxiiKzfmV35GQvxXPpb2XgbY?cluster=devnet",
+      "note": "Chromium/WebKit through the app UI with an injected Wallet Standard test wallet (not the Phantom extension)"
+    },
+    {
+      "at": "2026-12-02T03:26:31.651Z",
+      "event": "V3 browser-signed: BONK: B lists the split-off SHORT for exit at mark",
+      "sig": "5H5ykqnBPpcfJsFoms1o3agtiVsVUqHyTN9TebKLyw7oPdnQF9wTf5ieUAtvmQKEW3znBJh4ptKRqt7GU4ApofCk",
+      "explorer": "https://explorer.solana.com/tx/5H5ykqnBPpcfJsFoms1o3agtiVsVUqHyTN9TebKLyw7oPdnQF9wTf5ieUAtvmQKEW3znBJh4ptKRqt7GU4ApofCk?cluster=devnet",
+      "note": "Chromium/WebKit through the app UI with an injected Wallet Standard test wallet (not the Phantom extension)"
+    },
+    {
+      "at": "2026-12-02T03:26:31.651Z",
+      "event": "V3 browser-signed: BONK: C deposits 100 test-USDC",
+      "sig": "5u9hS6fWQrU2tGyz5FJaYS9LNaYyd55eP4MWwA1W5YGaRb59FmwmA3cjQHiFHFePx4q1qHLEjCvf7x4Pxrft7Buz",
+      "explorer": "https://explorer.solana.com/tx/5u9hS6fWQrU2tGyz5FJaYS9LNaYyd55eP4MWwA1W5YGaRb59FmwmA3cjQHiFHFePx4q1qHLEjCvf7x4Pxrft7Buz?cluster=devnet",
+      "note": "Chromium/WebKit through the app UI with an injected Wallet Standard test wallet (not the Phantom extension)"
+    },
+    {
+      "at": "2026-12-02T03:26:31.651Z",
+      "event": "V3 browser-signed: BONK: C buys B's 5 short at mark (position transfer)",
+      "sig": "4VLTtFYN2tmKmuTR9CTzzjoFMCmcGQJ4oMFGcBmNNcFKZV93JtoRMSwHyKbdLBxvN5NtAnbv5WF2h4ZujM8jWHnL",
+      "explorer": "https://explorer.solana.com/tx/4VLTtFYN2tmKmuTR9CTzzjoFMCmcGQJ4oMFGcBmNNcFKZV93JtoRMSwHyKbdLBxvN5NtAnbv5WF2h4ZujM8jWHnL?cluster=devnet",
+      "note": "Chromium/WebKit through the app UI with an injected Wallet Standard test wallet (not the Phantom extension)"
+    },
+    {
+      "at": "2026-12-02T03:26:31.651Z",
+      "event": "V3 browser-signed: BONK: A commits long #1 for 2 days (developer-style commitment)",
+      "sig": "27uCy4Qvpfe7z2HBAaABt7JPig7PXrH27kn6sWazfBa6goWLGdT7qbjeVJbRcRZ7PwJr4kMJaNE3FdPbar5D1mDR",
+      "explorer": "https://explorer.solana.com/tx/27uCy4Qvpfe7z2HBAaABt7JPig7PXrH27kn6sWazfBa6goWLGdT7qbjeVJbRcRZ7PwJr4kMJaNE3FdPbar5D1mDR?cluster=devnet",
+      "note": "Chromium/WebKit through the app UI with an injected Wallet Standard test wallet (not the Phantom extension)"
+    },
+    {
+      "at": "2026-12-02T03:26:31.651Z",
+      "event": "V3 browser-signed: BONK: B (counterparty) settles committed position #1",
+      "sig": "r1P7dTttBvdY98H5Mg5zQBKFVy7p7GsgoG5EMh79jysS5mKkHEHbHJt29mqZp6JN6ZkgW5f2nbQ9vp67Jk7TVGc",
+      "explorer": "https://explorer.solana.com/tx/r1P7dTttBvdY98H5Mg5zQBKFVy7p7GsgoG5EMh79jysS5mKkHEHbHJt29mqZp6JN6ZkgW5f2nbQ9vp67Jk7TVGc?cluster=devnet",
+      "note": "Chromium/WebKit through the app UI with an injected Wallet Standard test wallet (not the Phantom extension)"
+    },
+    {
+      "at": "2026-12-02T03:26:31.651Z",
+      "event": "V3 browser-signed: BONK: A withdraws 20 test-USDC",
+      "sig": "3jLXhtpBe2Xf4GhEppusXJybC84HLvzzwoEXNa3nuBWzsHnnBqqRQtGDQSwxJ3yeBNns4KJLt8ituVrcXawfn6ub",
+      "explorer": "https://explorer.solana.com/tx/3jLXhtpBe2Xf4GhEppusXJybC84HLvzzwoEXNa3nuBWzsHnnBqqRQtGDQSwxJ3yeBNns4KJLt8ituVrcXawfn6ub?cluster=devnet",
+      "note": "Chromium/WebKit through the app UI with an injected Wallet Standard test wallet (not the Phantom extension)"
     }
   ],
   "project": "Counter V2",
@@ -489,6 +566,7 @@
   "testUsdcMint": "GTarvd4g27QzYhnJjvagGTvrFHQuY5zQrkyUAKZxyPiv",
   "markets": {
     "STONK": "EX8y2KrQXX3XC1H8T45PoJSz4boLtYdAZiXBukPiJWdK",
-    "CLAUDIA": "4yk3MkydHLPrTnECEXwrNwP6sop7SQYCAqrjs4WnMYMh"
+    "CLAUDIA": "4yk3MkydHLPrTnECEXwrNwP6sop7SQYCAqrjs4WnMYMh",
+    "note": "V3 activated: BONK, WIF, POPCAT, GIGA, MOODENG, FARTCOIN, GOAT, USELESS (+ STONK, CLAUDIA)"
   }
 }
