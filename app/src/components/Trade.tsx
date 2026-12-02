@@ -1,5 +1,5 @@
 "use client";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { PublicKey } from "@solana/web3.js";
 import { useRouter, useSearchParams } from "next/navigation";
 import { ChevronDown, ChevronRight, RefreshCw, Info, ExternalLink, ShieldAlert } from "lucide-react";
@@ -30,7 +30,8 @@ export default function Trade({ mint }: { mint: string }) {
 
   const [assess, setAssess] = useState<any>(null);
   const [assessErr, setAssessErr] = useState<string | null>(null);
-  const [tab, setTab] = useState<Tab>("pos");
+  const [tab, setTab] = useState<Tab>("trades");
+  const tabTouched = useRef(false);
   const [act, setAct] = useState<any>(null);
   const [actErr, setActErr] = useState<string | null>(null);
   const [oracle, setOracle] = useState<any>(null);
@@ -59,13 +60,23 @@ export default function Trade({ mint }: { mint: string }) {
   const positions = useMemo(() => allPos.filter((p) => mpk && p.account.market.equals(mpk)), [allPos, mpk]);
   const user = useMemo(() => (mpk ? users.find((u) => u.account.market.equals(mpk))?.account ?? null : null), [users, mpk]);
 
+  useEffect(() => { if (owner && !tabTouched.current) setTab("pos"); }, [owner]);
+  const pickTab = (t: Tab) => { tabTouched.current = true; setTab(t); };
+
   // activity (trades / oracle tabs)
   useEffect(() => {
     if (!mpk || (tab !== "trades" && tab !== "oracle")) return;
     let dead = false;
-    const go = () => fetch(`/api/activity?market=${mpk.toBase58()}&limit=25`).then(async (r) => { const j = await r.json(); if (!r.ok) throw new Error(j.error); if (!dead) { setAct(j); setActErr(null); } }).catch((e) => !dead && setActErr(e.message));
+    let retry: ReturnType<typeof setTimeout> | undefined;
+    const go = () => fetch(`/api/activity?market=${mpk.toBase58()}&limit=25`).then(async (r) => {
+      const j = await r.json(); if (!r.ok) throw new Error(j.error);
+      if (dead) return;
+      // 202 "pending": the server is still reading chain history; keep the loading state and poll again soon
+      if (j.pending) { retry = setTimeout(go, 5000); return; }
+      setAct(j); setActErr(null);
+    }).catch((e) => { if (!dead) setActErr(e.message); });
     go(); const t = setInterval(go, 30000);
-    return () => { dead = true; clearInterval(t); };
+    return () => { dead = true; clearInterval(t); if (retry) clearTimeout(retry); };
   }, [mpk?.toBase58(), tab]); // eslint-disable-line
 
   const L = m ? m.leverageBps / 10000 : 1;
@@ -311,12 +322,12 @@ export default function Trade({ mint }: { mint: string }) {
       {deployed && (
         <div className="btabs" id="btabs">
           <div className="tabs" style={{ padding: "0 8px", overflowX: "auto" }}>
-            <button className={tab === "pos" ? "on" : ""} onClick={() => setTab("pos")}>Positions ({myPos.length})</button>
-            <button className={tab === "ord" ? "on" : ""} onClick={() => setTab("ord")}>Open orders ({myOrders.length})</button>
-            <button className={tab === "trades" ? "on" : ""} onClick={() => setTab("trades")}>Trades</button>
-            <button className={tab === "oracle" ? "on" : ""} onClick={() => setTab("oracle")}>Oracle</button>
-            <button className={tab === "dev" ? "on" : ""} onClick={() => setTab("dev")}>Developers</button>
-            <button className={tab === "act" ? "on" : ""} onClick={() => setTab("act")}>Activity</button>
+            <button className={tab === "pos" ? "on" : ""} onClick={() => pickTab("pos")}>Positions ({myPos.length})</button>
+            <button className={tab === "ord" ? "on" : ""} onClick={() => pickTab("ord")}>Open orders ({myOrders.length})</button>
+            <button className={tab === "trades" ? "on" : ""} onClick={() => pickTab("trades")}>Trades</button>
+            <button className={tab === "oracle" ? "on" : ""} onClick={() => pickTab("oracle")}>Oracle</button>
+            <button className={tab === "dev" ? "on" : ""} onClick={() => pickTab("dev")}>Developers</button>
+            <button className={tab === "act" ? "on" : ""} onClick={() => pickTab("act")}>Activity</button>
           </div>
           <div style={{ overflow: "auto", minHeight: 120 }}>
             {tab === "pos" && (!owner ? <div className="empty">Connect a wallet to see your positions.</div> : <PositionsTable rows={myPos} />)}
