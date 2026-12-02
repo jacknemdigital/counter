@@ -1,0 +1,93 @@
+{
+  "version": 1,
+  "generatedAt": "2026-12-02T03:12:39.772Z",
+  "source": "geckoterminal-public",
+  "tokenMint": "CzLSujWBLFsSjncfkh59rUFqvafWcY5tzedWJSuypump",
+  "name": "Goatseus Maximus",
+  "symbol": "GOAT",
+  "assessment": {
+    "eligible": true,
+    "reasons": [],
+    "warnings": [],
+    "limits": {
+      "leverageBps": 20000,
+      "minCollateralUsdc": 1,
+      "maxOrderCollateralUsdc": 5000,
+      "maxOpenInterestUsdc": 50000,
+      "maxStalenessSecs": 900,
+      "maxPriceMoveBps": 1500,
+      "refundAfterSecs": 604800
+    },
+    "metrics": {
+      "priceUsd": 0.01164643207,
+      "marketCapUsd": 11646151.9544275,
+      "marketCapIsFdv": false,
+      "liquidityUsd": 1142557.0271,
+      "volume24hUsd": 46829.7368617603,
+      "poolCount": 20,
+      "topPool": "9Tb2ohu5P16BpBarqd3N27WnkF51Ukfs8Z1GzzLDxVZW",
+      "topPoolAgeDays": 782.2455324074074,
+      "candles": 168,
+      "lastCandleAgeSec": 759,
+      "dailyVol": 0.04550631320140133,
+      "poolDivergence": 0.009664971910452088
+    },
+    "factors": [
+      {
+        "key": "liquidity",
+        "label": "Spot liquidity",
+        "value": "$1.14M",
+        "status": "pass",
+        "detail": "Sum of pool reserves."
+      },
+      {
+        "key": "activity",
+        "label": "Trading activity",
+        "value": "$46.8k",
+        "status": "pass",
+        "detail": "24h volume."
+      },
+      {
+        "key": "age",
+        "label": "Pool age",
+        "value": "782.2d",
+        "status": "pass",
+        "detail": "Deepest pool age."
+      },
+      {
+        "key": "mcap",
+        "label": "Market cap (circulating)",
+        "value": "$11.65M",
+        "status": "pass",
+        "detail": "Long-tail band."
+      },
+      {
+        "key": "divergence",
+        "label": "Pool divergence",
+        "value": "1.0%",
+        "status": "pass",
+        "detail": "Between two deepest pools."
+      },
+      {
+        "key": "volatility",
+        "label": "Volatility",
+        "value": "4.6% daily",
+        "status": "pass",
+        "detail": "Daily stdev from hourly log returns."
+      },
+      {
+        "key": "freshness",
+        "label": "Price freshness",
+        "value": "13m",
+        "status": "pass",
+        "detail": "Age of last hourly candle."
+      }
+    ]
+  },
+  "developers": [],
+  "restricted": [],
+  "devNotes": [
+    "metadata update authority is a shared launchpad authority (TSLvdd1pWpHVjahSpsvCXUbgwsL3JAcvokwaKt1eokM); ignored",
+    "creation tx not reached within 1000 signatures; deployer unidentified"
+  ]
+}

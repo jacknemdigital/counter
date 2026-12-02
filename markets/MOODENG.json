@@ -1,0 +1,93 @@
+{
+  "version": 1,
+  "generatedAt": "2026-12-02T03:12:11.133Z",
+  "source": "geckoterminal-public",
+  "tokenMint": "ED5nyyWEzpPPiWimP8vYm7sD7TD3LAt3Q3gRTWHzPJBY",
+  "name": "Moo Deng",
+  "symbol": "MOODENG",
+  "assessment": {
+    "eligible": true,
+    "reasons": [],
+    "warnings": [],
+    "limits": {
+      "leverageBps": 20000,
+      "minCollateralUsdc": 1,
+      "maxOrderCollateralUsdc": 5000,
+      "maxOpenInterestUsdc": 50000,
+      "maxStalenessSecs": 900,
+      "maxPriceMoveBps": 2303,
+      "refundAfterSecs": 604800
+    },
+    "metrics": {
+      "priceUsd": 0.0294447473,
+      "marketCapUsd": 29148420.5540493,
+      "marketCapIsFdv": false,
+      "liquidityUsd": 1998620.1300000001,
+      "volume24hUsd": 158618.151539469,
+      "poolCount": 20,
+      "topPool": "22WrmyTj8x2TRVQen3fxxi2r4Rn6JDHWoMTpsSmn8RUd",
+      "topPoolAgeDays": 215.13314814814814,
+      "candles": 168,
+      "lastCandleAgeSec": 4331,
+      "dailyVol": 0.07677500248215978,
+      "poolDivergence": 0.0016680966830905886
+    },
+    "factors": [
+      {
+        "key": "liquidity",
+        "label": "Spot liquidity",
+        "value": "$2.00M",
+        "status": "pass",
+        "detail": "Sum of pool reserves."
+      },
+      {
+        "key": "activity",
+        "label": "Trading activity",
+        "value": "$158.6k",
+        "status": "pass",
+        "detail": "24h volume."
+      },
+      {
+        "key": "age",
+        "label": "Pool age",
+        "value": "215.1d",
+        "status": "pass",
+        "detail": "Deepest pool age."
+      },
+      {
+        "key": "mcap",
+        "label": "Market cap (circulating)",
+        "value": "$29.15M",
+        "status": "pass",
+        "detail": "Long-tail band."
+      },
+      {
+        "key": "divergence",
+        "label": "Pool divergence",
+        "value": "0.2%",
+        "status": "pass",
+        "detail": "Between two deepest pools."
+      },
+      {
+        "key": "volatility",
+        "label": "Volatility",
+        "value": "7.7% daily",
+        "status": "pass",
+        "detail": "Daily stdev from hourly log returns."
+      },
+      {
+        "key": "freshness",
+        "label": "Price freshness",
+        "value": "72m",
+        "status": "pass",
+        "detail": "Age of last hourly candle."
+      }
+    ]
+  },
+  "developers": [],
+  "restricted": [],
+  "devNotes": [
+    "metadata update authority is a shared launchpad authority (TSLvdd1pWpHVjahSpsvCXUbgwsL3JAcvokwaKt1eokM); ignored",
+    "creation tx not reached within 1000 signatures; deployer unidentified"
+  ]
+}

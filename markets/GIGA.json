@@ -1,0 +1,101 @@
+{
+  "version": 1,
+  "generatedAt": "2026-12-02T03:11:51.341Z",
+  "source": "geckoterminal-public",
+  "tokenMint": "63LfDmNb3MQ8mw9MtZ2To9bEA2M71kZUUGq5tiJxcqj9",
+  "name": "GIGACHAD",
+  "symbol": "GIGA",
+  "assessment": {
+    "eligible": true,
+    "reasons": [],
+    "warnings": [],
+    "limits": {
+      "leverageBps": 20000,
+      "minCollateralUsdc": 1,
+      "maxOrderCollateralUsdc": 5000,
+      "maxOpenInterestUsdc": 50000,
+      "maxStalenessSecs": 900,
+      "maxPriceMoveBps": 1500,
+      "refundAfterSecs": 604800
+    },
+    "metrics": {
+      "priceUsd": 0.001339434345,
+      "marketCapUsd": 12864110.8191896,
+      "marketCapIsFdv": false,
+      "liquidityUsd": 1353733.5578000003,
+      "volume24hUsd": 31292.4252029583,
+      "poolCount": 20,
+      "topPool": "4xxM4cdb6MEsCxM52xvYqkNbzvdeWWsPDZrBcTqVGUar",
+      "topPoolAgeDays": 215.13237268518517,
+      "candles": 168,
+      "lastCandleAgeSec": 711,
+      "dailyVol": 0.030008641451507327,
+      "poolDivergence": 0.00998326495212908
+    },
+    "factors": [
+      {
+        "key": "liquidity",
+        "label": "Spot liquidity",
+        "value": "$1.35M",
+        "status": "pass",
+        "detail": "Sum of pool reserves."
+      },
+      {
+        "key": "activity",
+        "label": "Trading activity",
+        "value": "$31.3k",
+        "status": "pass",
+        "detail": "24h volume."
+      },
+      {
+        "key": "age",
+        "label": "Pool age",
+        "value": "215.1d",
+        "status": "pass",
+        "detail": "Deepest pool age."
+      },
+      {
+        "key": "mcap",
+        "label": "Market cap (circulating)",
+        "value": "$12.86M",
+        "status": "pass",
+        "detail": "Long-tail band."
+      },
+      {
+        "key": "divergence",
+        "label": "Pool divergence",
+        "value": "1.0%",
+        "status": "pass",
+        "detail": "Between two deepest pools."
+      },
+      {
+        "key": "volatility",
+        "label": "Volatility",
+        "value": "3.0% daily",
+        "status": "pass",
+        "detail": "Daily stdev from hourly log returns."
+      },
+      {
+        "key": "freshness",
+        "label": "Price freshness",
+        "value": "12m",
+        "status": "pass",
+        "detail": "Age of last hourly candle."
+      }
+    ]
+  },
+  "developers": [
+    {
+      "address": "9zMg9pEUvNVidr54xD4E5oLjiwu2SiuxJiSaU6EEW4Un",
+      "role": "metadata update authority",
+      "confidence": "confirmed",
+      "evidence": "Metaplex metadata GJBpCMu5WdZVWt5PwDMJV15WG96a47AYDUnf632Qq5UY"
+    }
+  ],
+  "restricted": [
+    "9zMg9pEUvNVidr54xD4E5oLjiwu2SiuxJiSaU6EEW4Un"
+  ],
+  "devNotes": [
+    "creation tx not reached within 1000 signatures; deployer unidentified"
+  ]
+}

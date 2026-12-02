@@ -1,0 +1,101 @@
+{
+  "version": 1,
+  "generatedAt": "2026-12-02T03:11:15.951Z",
+  "source": "geckoterminal-public",
+  "tokenMint": "EKpQGSJtjMFqKZ9KQanSqYXRcF8fBopzLHYxdM65zcjm",
+  "name": "dogwifhat",
+  "symbol": "$WIF",
+  "assessment": {
+    "eligible": true,
+    "reasons": [],
+    "warnings": [],
+    "limits": {
+      "leverageBps": 20000,
+      "minCollateralUsdc": 1,
+      "maxOrderCollateralUsdc": 5000,
+      "maxOpenInterestUsdc": 50000,
+      "maxStalenessSecs": 900,
+      "maxPriceMoveBps": 1500,
+      "refundAfterSecs": 604800
+    },
+    "metrics": {
+      "priceUsd": 0.1358477608,
+      "marketCapUsd": 135701913.56135,
+      "marketCapIsFdv": false,
+      "liquidityUsd": 4157253.3949000007,
+      "volume24hUsd": 239264.436253024,
+      "poolCount": 20,
+      "topPool": "EP2ib6dYdEeqD8MfE2ezHCxX3kP3K2eLKkirfPm5eyMx",
+      "topPoolAgeDays": 1107.292488425926,
+      "candles": 168,
+      "lastCandleAgeSec": 675,
+      "dailyVol": 0.04850613089334027,
+      "poolDivergence": 0.004088496048032981
+    },
+    "factors": [
+      {
+        "key": "liquidity",
+        "label": "Spot liquidity",
+        "value": "$4.16M",
+        "status": "pass",
+        "detail": "Sum of pool reserves."
+      },
+      {
+        "key": "activity",
+        "label": "Trading activity",
+        "value": "$239.3k",
+        "status": "pass",
+        "detail": "24h volume."
+      },
+      {
+        "key": "age",
+        "label": "Pool age",
+        "value": "1107.3d",
+        "status": "pass",
+        "detail": "Deepest pool age."
+      },
+      {
+        "key": "mcap",
+        "label": "Market cap (circulating)",
+        "value": "$135.70M",
+        "status": "pass",
+        "detail": "Long-tail band."
+      },
+      {
+        "key": "divergence",
+        "label": "Pool divergence",
+        "value": "0.4%",
+        "status": "pass",
+        "detail": "Between two deepest pools."
+      },
+      {
+        "key": "volatility",
+        "label": "Volatility",
+        "value": "4.9% daily",
+        "status": "pass",
+        "detail": "Daily stdev from hourly log returns."
+      },
+      {
+        "key": "freshness",
+        "label": "Price freshness",
+        "value": "11m",
+        "status": "pass",
+        "detail": "Age of last hourly candle."
+      }
+    ]
+  },
+  "developers": [
+    {
+      "address": "wifq4CRwpXCK8NYtKNsQAYoDethT1aR7R1DaKCLFgAd",
+      "role": "metadata update authority",
+      "confidence": "confirmed",
+      "evidence": "Metaplex metadata C1BpuaMytZAbSCFf9WM2gm6fAm54Yh1gh32ieptrp12B"
+    }
+  ],
+  "restricted": [
+    "wifq4CRwpXCK8NYtKNsQAYoDethT1aR7R1DaKCLFgAd"
+  ],
+  "devNotes": [
+    "creation tx not reached within 1000 signatures; deployer unidentified"
+  ]
+}

@@ -290,6 +290,196 @@
       "event": "keeper top-up 0.6 SOL from operator",
       "sig": "CGctEeRTfPycaegYTnfyXE8ttWn4qFXsU4dng9P5PPm77p4U1qW8K7YCSXRbuhHG8g19qV2vMGiXPwmALhpU8fD",
       "explorer": "https://explorer.solana.com/tx/CGctEeRTfPycaegYTnfyXE8ttWn4qFXsU4dng9P5PPm77p4U1qW8K7YCSXRbuhHG8g19qV2vMGiXPwmALhpU8fD?cluster=devnet"
+    },
+    {
+      "at": "2026-12-02T03:13:16.977Z",
+      "event": "market created (with developer restrictions)",
+      "symbol": "Bonk",
+      "tokenMint": "DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263",
+      "market": "9fyXF84rRLGYDxMXGv6iqsaDidSE7JnrAEqMJdeWpfhk",
+      "restricted": [
+        "9AhKqLR67hwapvG8SA2JFXaCshXc9nALJjpKaHZrsbkw"
+      ],
+      "sig": "2AWr7dU5cVAJQ6UGzEHkTiqN2z6a7nKv3Nw9xyrFS464Svced2AwGs8PQzuvzHg8qtYkdbzpXhnAZNsGiybSfjuQ",
+      "explorer": "https://explorer.solana.com/tx/2AWr7dU5cVAJQ6UGzEHkTiqN2z6a7nKv3Nw9xyrFS464Svced2AwGs8PQzuvzHg8qtYkdbzpXhnAZNsGiybSfjuQ?cluster=devnet"
+    },
+    {
+      "at": "2026-12-02T03:13:19.526Z",
+      "event": "market created (with developer restrictions)",
+      "symbol": "$WIF",
+      "tokenMint": "EKpQGSJtjMFqKZ9KQanSqYXRcF8fBopzLHYxdM65zcjm",
+      "market": "EpAphnEP7QfyxBYLGAiTvmxHEst7oskCfA6hdgETb2wq",
+      "restricted": [
+        "wifq4CRwpXCK8NYtKNsQAYoDethT1aR7R1DaKCLFgAd"
+      ],
+      "sig": "2gAXW9zShPMDt8bQghuipibfiv6DxnwziNf2LtBNEUL45xuMAE31FUieJeExjmGWZjALBWAS4pP2fEXcfvyxdgrW",
+      "explorer": "https://explorer.solana.com/tx/2gAXW9zShPMDt8bQghuipibfiv6DxnwziNf2LtBNEUL45xuMAE31FUieJeExjmGWZjALBWAS4pP2fEXcfvyxdgrW?cluster=devnet"
+    },
+    {
+      "at": "2026-12-02T03:13:22.024Z",
+      "event": "market created (with developer restrictions)",
+      "symbol": "POPCAT",
+      "tokenMint": "7GCihgDB8fe6KNjn2MYtkzZcRjQy3t9GHdC8uHYmW2hr",
+      "market": "6ksZpndbtv1WshAmBSidMqSJGHcut9LRqMhBCCEE5ik4",
+      "restricted": [
+        "8LAnvxpF7kL1iUjDRjmP87xiuyCx4yX3ZRAoDCChKe1L"
+      ],
+      "sig": "2VunDmY3tbd7S6jueLcMtBKorNXyn1dniaYPzBMYuSTrurFWrKxgEAewxLjmxiEiKAg67KENTGdhLpLWGpDhzwrg",
+      "explorer": "https://explorer.solana.com/tx/2VunDmY3tbd7S6jueLcMtBKorNXyn1dniaYPzBMYuSTrurFWrKxgEAewxLjmxiEiKAg67KENTGdhLpLWGpDhzwrg?cluster=devnet"
+    },
+    {
+      "at": "2026-12-02T03:13:24.590Z",
+      "event": "market created (with developer restrictions)",
+      "symbol": "GIGA",
+      "tokenMint": "63LfDmNb3MQ8mw9MtZ2To9bEA2M71kZUUGq5tiJxcqj9",
+      "market": "FC2yDtDdwZXcbSadCDAMjnTEMw4tMVSvMk1z2HoEjgTM",
+      "restricted": [
+        "9zMg9pEUvNVidr54xD4E5oLjiwu2SiuxJiSaU6EEW4Un"
+      ],
+      "sig": "3EEYNodnXZPb4uGQ3TdZMkf6UqmrEMsfa3rDrrXVAjTFjbu89ZpPsuEhwaxxWvu16CmJ54BQ44f3VRKTZ3C1iJpp",
+      "explorer": "https://explorer.solana.com/tx/3EEYNodnXZPb4uGQ3TdZMkf6UqmrEMsfa3rDrrXVAjTFjbu89ZpPsuEhwaxxWvu16CmJ54BQ44f3VRKTZ3C1iJpp?cluster=devnet"
+    },
+    {
+      "at": "2026-12-02T03:13:27.145Z",
+      "event": "market created (with developer restrictions)",
+      "symbol": "MOODENG",
+      "tokenMint": "ED5nyyWEzpPPiWimP8vYm7sD7TD3LAt3Q3gRTWHzPJBY",
+      "market": "3nwyYWWE1aWTKAe69fvZsKwRVH9tjCqjLXktKPqLSzS5",
+      "restricted": [],
+      "sig": "285ZSbrXNrf7iEKfen73GixWUK5x4eTRKFbNcC3oqyznhFvSqucMJYEfEpewLXdZ2XdHJw12PaVDijGhooCfQktQ",
+      "explorer": "https://explorer.solana.com/tx/285ZSbrXNrf7iEKfen73GixWUK5x4eTRKFbNcC3oqyznhFvSqucMJYEfEpewLXdZ2XdHJw12PaVDijGhooCfQktQ?cluster=devnet"
+    },
+    {
+      "at": "2026-12-02T03:13:29.927Z",
+      "event": "market created (with developer restrictions)",
+      "symbol": "Fartcoin",
+      "tokenMint": "9BB6NFEcjBCtnNLFko2FqVQBq8HHM13kCyYcdQbgpump",
+      "market": "9uuZEKKtbAZAtA4P7tneMFfxaemGNsuYGAca8boAW4X5",
+      "restricted": [],
+      "sig": "2by5TaRpEp2Xhuf8vpbY4BEgazqG7GwNGQfKD6WDsCzDX26XxthBnBkfYvuJ5STpHDBDuXS5PtuNzFjkvKoXAJGo",
+      "explorer": "https://explorer.solana.com/tx/2by5TaRpEp2Xhuf8vpbY4BEgazqG7GwNGQfKD6WDsCzDX26XxthBnBkfYvuJ5STpHDBDuXS5PtuNzFjkvKoXAJGo?cluster=devnet"
+    },
+    {
+      "at": "2026-12-02T03:13:32.735Z",
+      "event": "market created (with developer restrictions)",
+      "symbol": "GOAT",
+      "tokenMint": "CzLSujWBLFsSjncfkh59rUFqvafWcY5tzedWJSuypump",
+      "market": "DGriRiKcMfmjcontMcV3sHfbvu63vrJHQ7fYEUYP7WvQ",
+      "restricted": [],
+      "sig": "3a1kujJG4q9ndS8Su6ratgF2Zby5MDhRdGVceYqGhCCF3iP39HPjvVnBSRcCbs1sc1UT8YghgG3XYmj4H6K47ECM",
+      "explorer": "https://explorer.solana.com/tx/3a1kujJG4q9ndS8Su6ratgF2Zby5MDhRdGVceYqGhCCF3iP39HPjvVnBSRcCbs1sc1UT8YghgG3XYmj4H6K47ECM?cluster=devnet"
+    },
+    {
+      "at": "2026-12-02T03:13:35.479Z",
+      "event": "market created (with developer restrictions)",
+      "symbol": "USELESS",
+      "tokenMint": "Dz9mQ9NzkBcCsuGPFJ3r1bS4wgqKMHBPiVuniW8Mbonk",
+      "market": "2sGvVer8rmb7PZfoqhDaFySkrEz5ktXtVh1KaSmBN3t2",
+      "restricted": [
+        "WLHv2UAZm6z4KyaaELi5pjdbJh6RESMva1Rnn8pJVVh"
+      ],
+      "sig": "2Dx3urR4s5rmUAZi5gfwxtAxmZUm7B8CsL7dvRD8rU643kcrhSvgN3CT4BvskPVEH2pXHYcefezM7egFg4w8ww3M",
+      "explorer": "https://explorer.solana.com/tx/2Dx3urR4s5rmUAZi5gfwxtAxmZUm7B8CsL7dvRD8rU643kcrhSvgN3CT4BvskPVEH2pXHYcefezM7egFg4w8ww3M?cluster=devnet"
+    },
+    {
+      "at": "2026-12-02T03:13:48.720Z",
+      "event": "price update (LIVE geckoterminal-public, 9 pool(s), divergence 95 bps)",
+      "symbol": "Bonk",
+      "usd": 0.000002126751049,
+      "confBps": 95,
+      "sources": 9,
+      "sig": "3YekKs44qJVBPg71jKQGx2wbGVFo8razB1m8A5Y4dLHqy27S2BpAAgUs8WZE4P2n2UpKP3rtBJu6E2Vw9wL7LLWQ",
+      "explorer": "https://explorer.solana.com/tx/3YekKs44qJVBPg71jKQGx2wbGVFo8razB1m8A5Y4dLHqy27S2BpAAgUs8WZE4P2n2UpKP3rtBJu6E2Vw9wL7LLWQ?cluster=devnet"
+    },
+    {
+      "at": "2026-12-02T03:14:00.776Z",
+      "event": "price update (LIVE geckoterminal-public, 5 pool(s), divergence 62 bps)",
+      "symbol": "$WIF",
+      "usd": 0.1358477608,
+      "confBps": 62,
+      "sources": 5,
+      "sig": "3TwPYg52D256y3FA1xNd1Xv6vjtP3Kf6Dhj1E4hFjpkFPcsuwttKRqazYXJ1TG932rfU881BRyvoUv1jTjBrZ2r2",
+      "explorer": "https://explorer.solana.com/tx/3TwPYg52D256y3FA1xNd1Xv6vjtP3Kf6Dhj1E4hFjpkFPcsuwttKRqazYXJ1TG932rfU881BRyvoUv1jTjBrZ2r2?cluster=devnet"
+    },
+    {
+      "at": "2026-12-02T03:14:12.733Z",
+      "event": "price update (LIVE geckoterminal-public, 3 pool(s), divergence 110 bps)",
+      "symbol": "POPCAT",
+      "usd": 0.0279587825,
+      "confBps": 110,
+      "sources": 3,
+      "sig": "5gU3Nr4crrPBQeWCpm7RfqeGZajaFBkBUYHjUsL3aKRj9tKdgAGExKUPZMpFkL2yXT8XEnT2ZEEypp5rPi9JHCMa",
+      "explorer": "https://explorer.solana.com/tx/5gU3Nr4crrPBQeWCpm7RfqeGZajaFBkBUYHjUsL3aKRj9tKdgAGExKUPZMpFkL2yXT8XEnT2ZEEypp5rPi9JHCMa?cluster=devnet"
+    },
+    {
+      "at": "2026-12-02T03:14:29.865Z",
+      "event": "price update (LIVE geckoterminal-public, 5 pool(s), divergence 86 bps)",
+      "symbol": "GIGA",
+      "usd": 0.001337000639,
+      "confBps": 86,
+      "sources": 5,
+      "sig": "4c2KbKZ6tg4GpLCULKmJqT2Z8ThT9S4Bm7Nj9DDWtneUXtVxitosrCJQbpfipEZB29ri5pMzzindAJsXo3Jo7pVa",
+      "explorer": "https://explorer.solana.com/tx/4c2KbKZ6tg4GpLCULKmJqT2Z8ThT9S4Bm7Nj9DDWtneUXtVxitosrCJQbpfipEZB29ri5pMzzindAJsXo3Jo7pVa?cluster=devnet"
+    },
+    {
+      "at": "2026-12-02T03:14:46.652Z",
+      "event": "price update (LIVE geckoterminal-public, 3 pool(s), divergence 98 bps)",
+      "symbol": "MOODENG",
+      "usd": 0.02935927542,
+      "confBps": 98,
+      "sources": 3,
+      "sig": "2v8yL8o6SbQB8bTJDox1LYBAZCga241tZAs9G3aJmWzX7R5GffLNhesnHbqAQAJo3LynrppFcf3PJwVntWdg8CHE",
+      "explorer": "https://explorer.solana.com/tx/2v8yL8o6SbQB8bTJDox1LYBAZCga241tZAs9G3aJmWzX7R5GffLNhesnHbqAQAJo3LynrppFcf3PJwVntWdg8CHE?cluster=devnet"
+    },
+    {
+      "at": "2026-12-02T03:15:03.808Z",
+      "event": "price update (LIVE geckoterminal-public, 14 pool(s), divergence 269 bps)",
+      "symbol": "Fartcoin",
+      "usd": 0.08442660642,
+      "confBps": 269,
+      "sources": 14,
+      "sig": "29FBaYiS5gRoKs5rDLh8fLgtv8p3F9SHY11cprhM4FYviBZ5BCZbnFBEavawpGD2jMXjoUK9tizcQCrcmYrgP9Rq",
+      "explorer": "https://explorer.solana.com/tx/29FBaYiS5gRoKs5rDLh8fLgtv8p3F9SHY11cprhM4FYviBZ5BCZbnFBEavawpGD2jMXjoUK9tizcQCrcmYrgP9Rq?cluster=devnet"
+    },
+    {
+      "at": "2026-12-02T03:15:15.878Z",
+      "event": "price update (LIVE geckoterminal-public, 3 pool(s), divergence 96 bps)",
+      "symbol": "GOAT",
+      "usd": 0.01164643207,
+      "confBps": 96,
+      "sources": 3,
+      "sig": "2dS5u61deHK6jf6AvZRnKAvvQ8pZc8XaBQzcPv1GotMqLvzaoUkMRaA7agxHx8rwHNZxXiGzVgdDmrtJfSJESn5n",
+      "explorer": "https://explorer.solana.com/tx/2dS5u61deHK6jf6AvZRnKAvvQ8pZc8XaBQzcPv1GotMqLvzaoUkMRaA7agxHx8rwHNZxXiGzVgdDmrtJfSJESn5n?cluster=devnet"
+    },
+    {
+      "at": "2026-12-02T03:15:33.765Z",
+      "event": "price update (LIVE geckoterminal-public, 9 pool(s), divergence 118 bps)",
+      "symbol": "USELESS",
+      "usd": 0.09046886736,
+      "confBps": 118,
+      "sources": 9,
+      "sig": "52qKQFLc6QUDTFZ2RDrZ8QweH1fWDDNza2Y277KytgHLjMGhLnKtrDRWncAHA6h96VGHXDHZd5QCHN7WTomiGHDn",
+      "explorer": "https://explorer.solana.com/tx/52qKQFLc6QUDTFZ2RDrZ8QweH1fWDDNza2Y277KytgHLjMGhLnKtrDRWncAHA6h96VGHXDHZd5QCHN7WTomiGHDn?cluster=devnet"
+    },
+    {
+      "at": "2026-12-02T03:15:50.731Z",
+      "event": "price update (LIVE geckoterminal-public, 14 pool(s), divergence 214 bps)",
+      "symbol": "STONK",
+      "usd": 0.040585443165829654,
+      "confBps": 214,
+      "sources": 14,
+      "sig": "4XmD2fVYDo8BuQ5AEi2tuPQttjTP4aTA1gPT1s38YDYiRmzhT8vpPqFXu8AfeB3L8k7cYA14Hxbc37ZT4uq2JeRg",
+      "explorer": "https://explorer.solana.com/tx/4XmD2fVYDo8BuQ5AEi2tuPQttjTP4aTA1gPT1s38YDYiRmzhT8vpPqFXu8AfeB3L8k7cYA14Hxbc37ZT4uq2JeRg?cluster=devnet"
+    },
+    {
+      "at": "2026-12-02T03:16:05.988Z",
+      "event": "price update (LIVE geckoterminal-public, 7 pool(s), divergence 169 bps)",
+      "symbol": "CLAUDIA",
+      "usd": 0.0148681596,
+      "confBps": 169,
+      "sources": 7,
+      "sig": "rLRy9pqkeyBhxmJsiq4YYW9pdZ3uBtJrZib6XtGC8EQ2wRQK3QNUkviEWHEpuiZUh9FJtt5SJFvJK7o8tGyQMC8",
+      "explorer": "https://explorer.solana.com/tx/rLRy9pqkeyBhxmJsiq4YYW9pdZ3uBtJrZib6XtGC8EQ2wRQK3QNUkviEWHEpuiZUh9FJtt5SJFvJK7o8tGyQMC8?cluster=devnet"
     }
   ],
   "project": "Counter V2",
