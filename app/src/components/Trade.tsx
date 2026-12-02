@@ -272,7 +272,7 @@ export default function Trade({ mint }: { mint: string }) {
           <div>
             <div className="panel-h">No market yet · activation</div>
             <div className="panel-b stack">
-                            {assessErr && <div className="notice err">Assessment failed: {assessErr}</div>}
+                            {assessErr && <div className="notice err">Assessment failed: {assessErr} <button className="btn sm" style={{ marginLeft: 8 }} onClick={() => setAssessErr(null)}>Retry</button></div>}
               {!am && !assessErr && <div className="muted">Running full assessment…</div>}
               {am && <>
                 <div><b className={am.eligible ? "long" : "short"}>{am.eligible ? "Eligible" : "Not eligible"}</b> <span className="muted">(full assessment; eligibility is not safety or counterparty demand)</span></div>

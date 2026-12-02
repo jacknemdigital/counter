@@ -6,6 +6,7 @@ import { serverCtx, usdcMint, pushAggregatedPrice, rateLimit, clientIp, KEEPER_M
 import { LAMPORTS_PER_SOL } from "@solana/web3.js";
 import { USDC } from "../../../lib/client";
 export const dynamic = "force-dynamic";
+export const maxDuration = 60;
 /** V2 delegated creation: the keeper (config.market_creator) creates the market after the server re-runs the full assessment. */
 export async function POST(req: Request) {
   try {
@@ -15,7 +16,7 @@ export async function POST(req: Request) {
     // abuse controls: per-IP (best effort) and a global spacing between creations; hard cap + keeper floor below
     if (!rateLimit("create:" + clientIp(req), 3, 3_600_000)) return NextResponse.json({ error: "market creation limit: 3 per hour per client" }, { status: 429 });
     if (!rateLimit("create:global", 1, 20_000)) return NextResponse.json({ error: "another market was just created; try again in 20 seconds" }, { status: 429 });
-    const cfg = await assessMint(mint);
+    const cfg = await assessMint(mint, { maxSigPages: 1 });
     const a = cfg.assessment;
     if (!a.eligible || !a.limits) return NextResponse.json({ error: `token not eligible: ${a.reasons.join("; ")}` }, { status: 400 });
     const { conn, admin, program, P } = serverCtx();

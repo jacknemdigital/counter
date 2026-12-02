@@ -5,6 +5,7 @@ import idl from "../../../idl/longtail.json";
 import { SERVER_RPC } from "../../../lib/server";
 import { PROGRAM_ID, USDC_MINT_STR, pdas } from "../../../lib/client";
 export const dynamic = "force-dynamic";
+export const maxDuration = 60;
 
 const cache = new Map<string, { ts: number; data: any }>();
 /** Parsed events per transaction signature (immutable once confirmed): refreshes only fetch new transactions. */

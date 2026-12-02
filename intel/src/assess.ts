@@ -17,14 +17,14 @@ export interface MarketConfig {
   devNotes: string[];
 }
 
-export async function assessMint(mint: string, opts: { skipDev?: boolean } = {}): Promise<MarketConfig> {
+export async function assessMint(mint: string, opts: { skipDev?: boolean; maxSigPages?: number } = {}): Promise<MarketConfig> {
   const token = await getToken(mint);
   const pools = token ? await getPools(mint) : [];
   const top = [...pools].sort((a, b) => b.reserveUsd - a.reserveUsd)[0];
   const candles = top ? await getHourlyCandles(top.address, mint) : [];
   let dev = { wallets: [] as DevWallet[], mintAuthority: null as string | null, freezeAuthority: null as string | null, notes: [] as string[] };
   if (!opts.skipDev) {
-    try { dev = await identifyDevelopers(mint); } catch (e: any) { dev.notes.push(`developer lookup failed: ${e.message}`); }
+    try { dev = await identifyDevelopers(mint, opts.maxSigPages ?? 3); } catch (e: any) { dev.notes.push(`developer lookup failed: ${e.message}`); }
   }
   const a = assess(token, pools, candles, Math.floor(Date.now() / 1000), dev);
   const ranked = [...dev.wallets].sort((x, y) => (x.confidence === y.confidence ? 0 : x.confidence === "confirmed" ? -1 : 1));

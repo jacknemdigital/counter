@@ -3,6 +3,7 @@ import * as fs from "fs";
 import * as path from "path";
 import { cgGet, getPools } from "../../../../../intel/src/coingecko";
 export const dynamic = "force-dynamic";
+export const maxDuration = 60;
 
 const TF: Record<string, [string, number, number]> = { // [GT timeframe, aggregate, cache TTL seconds]
   "15m": ["minute", 15, 120], "1h": ["hour", 1, 300], "4h": ["hour", 4, 900], "1d": ["day", 1, 1800],
