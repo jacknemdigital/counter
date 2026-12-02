@@ -35,10 +35,13 @@ async function collect(conn: Connection, addrs: PublicKey[], limit: number) {
   for (let i = 0; i < toFetch.length; i += 5) {
     const batch = toFetch.slice(i, i + 5);
     let txs: any[] = [];
+    let fetched = false;
     for (let attempt = 0; attempt < 4; attempt++) { // public RPCs rate-limit; back off and retry
-      try { txs = await conn.getTransactions(batch.map((s) => s.signature), { maxSupportedTransactionVersion: 0, commitment: "confirmed" }); break; }
+      try { txs = await conn.getTransactions(batch.map((s) => s.signature), { maxSupportedTransactionVersion: 0, commitment: "confirmed" }); fetched = true; break; }
       catch { await new Promise((r) => setTimeout(r, 600 * (attempt + 1))); }
     }
+    // a failed fetch is NOT "no events": surface it so callers keep loading/retry instead of caching an empty history
+    if (!fetched) throw new Error("RPC rate limited while reading transaction history");
     txs.forEach((tx, j) => {
       if (!tx?.meta?.logMessages) return;
       // batch RPC responses are not guaranteed to be in request order: take the signature from the tx itself

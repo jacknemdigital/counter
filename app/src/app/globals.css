@@ -163,3 +163,6 @@ main.bleed > .panel { margin: 0; border-bottom: 1px solid var(--border); }
 /* activation panel: single-column checks, wrap long addresses */
 .panel-b .fgrid { grid-template-columns: 1fr !important; gap: 4px; }
 .notice { overflow-wrap: anywhere; }
+
+.ledger td { height: 34px; }
+.ledger th { font-weight: 400; color: var(--muted); }

@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { PublicKey } from "@solana/web3.js";
 import { useRouter, useSearchParams } from "next/navigation";
 import { ChevronDown, ChevronRight, RefreshCw, Info, ExternalLink, ShieldAlert } from "lucide-react";
+import { buildLedger, LedgerTable, TopTraders } from "./Ledger";
 import Chart from "./Chart";
 import PositionsTable, { viewOf } from "./Positions";
 import { useCounter, sigsOf } from "./CounterProvider";
@@ -13,7 +14,7 @@ import { compactUsd, fmtPrice, fmtPct, fmtAmt, short, ago } from "../lib/format"
 import { Acc, tu, isLongSide, sideName, restrictedOf, PAUSE_REASON, demandFor } from "../lib/market";
 import { useRowsFor, useLocal } from "../lib/hooks";
 
-type Tab = "pos" | "ord" | "trades" | "oracle" | "dev" | "act";
+type Tab = "pos" | "ord" | "trades" | "top" | "oracle" | "dev" | "act";
 
 export default function Trade({ mint }: { mint: string }) {
   const router = useRouter();
@@ -60,15 +61,16 @@ export default function Trade({ mint }: { mint: string }) {
   const positions = useMemo(() => allPos.filter((p) => mpk && p.account.market.equals(mpk)), [allPos, mpk]);
   const user = useMemo(() => (mpk ? users.find((u) => u.account.market.equals(mpk))?.account ?? null : null), [users, mpk]);
 
-  useEffect(() => { if (owner && !tabTouched.current) setTab("pos"); }, [owner]);
   const pickTab = (t: Tab) => { tabTouched.current = true; setTab(t); };
+  const [walletFilter, setWalletFilter] = useState<string | null>(null);
+  useEffect(() => { setWalletFilter(null); }, [mint]);
 
   // activity (trades / oracle tabs)
   useEffect(() => {
-    if (!mpk || (tab !== "trades" && tab !== "oracle")) return;
+    if (!mpk || (tab !== "trades" && tab !== "top" && tab !== "oracle")) return;
     let dead = false;
     let retry: ReturnType<typeof setTimeout> | undefined;
-    const go = () => fetch(`/api/activity?market=${mpk.toBase58()}&limit=25`).then(async (r) => {
+    const go = () => fetch(`/api/activity?market=${mpk.toBase58()}&limit=100`).then(async (r) => {
       const j = await r.json(); if (!r.ok) throw new Error(j.error);
       if (dead) return;
       // 202 "pending": the server is still reading chain history; keep the loading state and poll again soon
@@ -81,6 +83,8 @@ export default function Trade({ mint }: { mint: string }) {
 
   const L = m ? m.leverageBps / 10000 : 1;
   const p0 = m ? fromPrice(m.price) : 0;
+  // public position ledger (opened at / closed at / PnL per trader), from on-chain events + current positions
+  const ledger = useMemo(() => (act ? buildLedger(act, positions, m ? BigInt(m.price.toString()) : 0n) : []), [act, positions, m?.price?.toString()]); // eslint-disable-line
   const lastTs = m ? m.lastPriceTs.toNumber() : 0;
   const stale = !!m && (lastTs === 0 || now - lastTs > m.maxStalenessSecs.toNumber());
   const paused = !!m?.paused;
@@ -322,11 +326,12 @@ export default function Trade({ mint }: { mint: string }) {
       {deployed && (
         <div className="btabs" id="btabs">
           <div className="tabs" style={{ padding: "0 8px", overflowX: "auto" }}>
-            <button className={tab === "pos" ? "on" : ""} onClick={() => pickTab("pos")}>Positions ({myPos.length})</button>
-            <button className={tab === "ord" ? "on" : ""} onClick={() => pickTab("ord")}>Open orders ({myOrders.length})</button>
             <button className={tab === "trades" ? "on" : ""} onClick={() => pickTab("trades")}>Trades</button>
-            <button className={tab === "oracle" ? "on" : ""} onClick={() => pickTab("oracle")}>Oracle</button>
+            <button className={tab === "pos" ? "on" : ""} onClick={() => pickTab("pos")}>Positions{owner ? ` ${myPos.length}` : ""}</button>
+            <button className={tab === "top" ? "on" : ""} onClick={() => pickTab("top")}>Top Traders</button>
+            <button className={tab === "ord" ? "on" : ""} onClick={() => pickTab("ord")}>Open orders{owner ? ` ${myOrders.length}` : ""}</button>
             <button className={tab === "dev" ? "on" : ""} onClick={() => pickTab("dev")}>Developers</button>
+            <button className={tab === "oracle" ? "on" : ""} onClick={() => pickTab("oracle")}>Oracle</button>
             <button className={tab === "act" ? "on" : ""} onClick={() => pickTab("act")}>Activity</button>
           </div>
           <div style={{ overflow: "auto", minHeight: 120 }}>
@@ -339,13 +344,9 @@ export default function Trade({ mint }: { mint: string }) {
                   <td className="right"><button className="btn sm" disabled={busy} onClick={() => run("Cancel order", mpk!, (x) => txs.cancelOrder(x, mpk!, o.publicKey))}>Cancel</button></td></tr>)}
                   {!myOrders.length && <tr><td colSpan={5}><div className="empty">No open orders.</div></td></tr>}</tbody></table>)}
             {tab === "trades" && (actErr ? <div className="notice err" style={{ margin: 12 }}>Could not load activity: {actErr}</div> : !act ? <div className="empty">Loading on-chain trades…</div> :
-              <table className="t compact"><thead><tr><th>Time</th><th>Type</th><th>Side</th><th className="right">Size (C)</th><th className="right">Price</th><th className="right">Paid</th><th>Parties</th><th>Tx</th></tr></thead>
-                <tbody>{act.trades.map((t: any, i: number) => t.kind === "open" ? (
-                  <tr key={i}><td className="muted">{ago(t.blockTime, now)}</td><td>Matched</td><td className="muted">—</td><td className="right num">{fmtAmt(tu(t.collateralPerSide))}</td><td className="right num">{fmtPrice(fromPrice(BigInt(t.entryPrice)))}</td><td className="right muted">—</td>
-                    <td className="mono">L {short(t.longOwner)} / S {short(t.shortOwner)}</td><td>{txLink(t.sig)}</td></tr>) : (
-                  <tr key={i}><td className="muted">{ago(t.blockTime, now)}</td><td>Exit taken</td><td className={t.side}>{t.side === "long" ? "Long" : "Short"}</td><td className="right num">{fmtAmt(tu(t.collateral))}</td><td className="right num">{fmtPrice(fromPrice(BigInt(t.price)))}</td><td className="right num">{fmtAmt(tu(t.proceeds))}</td>
-                    <td className="mono">{short(t.seller)} → {short(t.buyer)}</td><td>{txLink(t.sig)}</td></tr>))}
-                  {!act.trades.length && <tr><td colSpan={8}><div className="empty">No matched trades or exits found in recent transactions.</div></td></tr>}</tbody></table>)}
+              <LedgerTable legs={ledger} owner={owner?.toBase58() ?? null} refPrice={m ? BigInt(m.price.toString()) : 0n} filter={walletFilter} onFilter={setWalletFilter} />)}
+            {tab === "top" && (actErr ? <div className="notice err" style={{ margin: 12 }}>Could not load activity: {actErr}</div> : !act ? <div className="empty">Loading traders…</div> :
+              <TopTraders legs={ledger} owner={owner?.toBase58() ?? null} onFilter={(w) => { setWalletFilter(w); pickTab("trades"); }} />)}
             {tab === "oracle" && (actErr ? <div className="notice err" style={{ margin: 12 }}>Could not load activity: {actErr}</div> : !act ? <div className="empty">Loading oracle history…</div> :
               <table className="t compact"><thead><tr><th>Time</th><th className="right">Price</th><th className="right">Sources</th><th className="right">Divergence</th><th>Tx</th></tr></thead>
                 <tbody>{act.priceUpdates.map((u: any, i: number) => <tr key={i}><td className="muted">{ago(u.blockTime, now)}</td><td className="right num">{fmtPrice(fromPrice(BigInt(u.price)))}</td><td className="right num">{u.sources}</td><td className="right num">±{(u.confBps / 100).toFixed(2)}%</td><td>{txLink(u.sig)}</td></tr>)}
